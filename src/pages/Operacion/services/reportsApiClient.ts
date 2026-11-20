@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { FUNNEL_STAGES, FUNNEL_EXIT } from '../types/funnelStages';
 import type { RefundRequest, RefundStatus } from '@/types/refund';
 import type {
   FiltrosReporte,
@@ -235,16 +236,7 @@ export const reportsApiClient = {
     // filtrar por fecha del último cambio al estado ACTUAL
     const filtered = applyFiltros(allRefunds, filtros);
 
-    // Etapas del pipeline (mismo orden y nombres que las calugas de Resumen)
-    const PIPELINE_STAGES: { etapa: string; label: string }[] = [
-      { etapa: 'qualifying',         label: 'En Calificación' },
-      { etapa: 'docs_received',      label: 'Docs Recibidos' },
-      { etapa: 'submitted',          label: 'Ingresadas' },
-      { etapa: 'approved',           label: 'Aprobadas' },
-      { etapa: 'rejected',           label: 'Rechazadas' },
-      { etapa: 'payment_scheduled',  label: 'Pago Programado' },
-      { etapa: 'paid',               label: 'Pagadas' },
-    ];
+    const PIPELINE_STAGES = [...FUNNEL_STAGES, FUNNEL_EXIT];
 
     // Contar por estado ACTUAL (igual que las calugas)
     const totalBase = filtered.length;

@@ -1,4 +1,5 @@
 # Architecture rules
+- The operational funnel shares its ordered stage catalog between counts and rendering to prevent mismatched stages; stage-time objectives remain independent.
 - Status history author presentation shares a server-metadata resolver across refund details; omitted names retain legacy attribution, explicit nulls preserve unavailable references, and only server-confirmed system markers identify automation, so the browser never infers identity or queries the user directory.
 - Call Center document uploads use the dedicated authenticated read endpoint and the shared refund grid without local business filtering; keep the weekly total query independent of URL-persisted searches, isolate caches by session and persisted scope, and clear them on auth changes because totals, minimums and document availability are server-owned.
 - All corte-letter generators and previews use the shared versioned identity attachment resolver with an absolute Lovable serving origin and anonymous CORS for PDF image loading, because the external production host does not serve the CDN proxy path.

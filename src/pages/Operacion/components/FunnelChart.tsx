@@ -21,9 +21,10 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   ClipboardCheck,
+  Calculator,
+  UserRound,
   FileCheck2,
   FileInput,
-  CheckCircle2,
   XCircle,
   CalendarClock,
   Banknote,
@@ -37,6 +38,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { FunnelStep } from '../types/reportTypes';
 import type { RefundStatus } from '@/types/refund';
+import { FUNNEL_STAGES } from '../types/funnelStages';
 
 interface FunnelChartProps {
   data?: FunnelStep[];
@@ -49,8 +51,25 @@ const STAGE_CONFIG: Record<string, {
   gradient: string;
   shadow: string;
   badgeClass: string;
+  foregroundClass?: string;
   statusMap: RefundStatus[];
 }> = {
+  datos_sin_simulacion: {
+    icon: UserRound,
+    gradient: 'linear-gradient(135deg, hsl(var(--muted-foreground)), hsl(var(--muted-foreground)))',
+    shadow: '0 4px 20px hsl(var(--muted-foreground) / 0.25)',
+    badgeClass: 'bg-muted text-muted-foreground',
+    foregroundClass: 'text-background',
+    statusMap: ['datos_sin_simulacion'],
+  },
+  simulated: {
+    icon: Calculator,
+    gradient: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
+    shadow: '0 4px 20px hsl(var(--primary) / 0.25)',
+    badgeClass: 'bg-primary/10 text-primary',
+    foregroundClass: 'text-primary-foreground',
+    statusMap: ['simulated'],
+  },
   qualifying: {
     icon: ClipboardCheck,
     gradient: 'linear-gradient(135deg, hsl(43,96%,56%), hsl(38,92%,50%))',
@@ -71,13 +90,6 @@ const STAGE_CONFIG: Record<string, {
     shadow: '0 4px 20px hsla(239,84%,67%,0.35)',
     badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
     statusMap: ['submitted'],
-  },
-  approved: {
-    icon: CheckCircle2,
-    gradient: 'linear-gradient(135deg, hsl(142,71%,45%), hsl(138,65%,38%))',
-    shadow: '0 4px 20px hsla(142,71%,45%,0.35)',
-    badgeClass: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-    statusMap: ['approved'],
   },
   payment_scheduled: {
     icon: CalendarClock,
@@ -103,16 +115,15 @@ const STAGE_CONFIG: Record<string, {
 };
 
 const STATUS_LABELS: Record<string, string> = {
+  datos_sin_simulacion: 'Sin Simulación',
+  simulated: 'Simuladas',
   qualifying: 'En Calificación',
   docs_received: 'Docs Recibidos',
   submitted: 'Ingresadas',
-  approved: 'Aprobadas',
   rejected: 'Rechazadas',
   payment_scheduled: 'Pago Programado',
   paid: 'Pagadas',
 };
-
-const FUNNEL_STAGES = ['qualifying', 'docs_received', 'submitted', 'approved', 'payment_scheduled', 'paid'];
 
 // Anchura mínima y máxima del funnel (en % del contenedor)
 const WIDTH_MAX = 100;
@@ -152,8 +163,8 @@ export function FunnelChart({ data, title, isLoading }: FunnelChartProps) {
         <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
         <CardContent>
           <div className="flex flex-col items-center gap-2 py-4">
-            {[100, 84, 68, 54, 40, 28].map((w, i) => (
-              <Skeleton key={i} className="h-12 rounded-xl" style={{ width: `${w}%` }} />
+            {FUNNEL_STAGES.map((stage, i) => (
+              <Skeleton key={stage.etapa} className="h-12 rounded-xl" style={{ width: `${WIDTH_MAX - i * (WIDTH_MAX - WIDTH_MIN) / (FUNNEL_STAGES.length - 1)}%` }} />
             ))}
           </div>
         </CardContent>
@@ -174,7 +185,10 @@ export function FunnelChart({ data, title, isLoading }: FunnelChartProps) {
     );
   }
 
-  const funnelSteps = data.filter(s => FUNNEL_STAGES.includes(s.etapa));
+  const funnelSteps = FUNNEL_STAGES.flatMap(stage => {
+    const step = data.find(item => item.etapa === stage.etapa);
+    return step ? [step] : [];
+  });
   const rejectedStep = data.find(s => s.etapa === 'rejected');
 
   const maxCantidad = funnelSteps[0]?.cantidad || 1;
@@ -288,15 +302,15 @@ export function FunnelChart({ data, title, isLoading }: FunnelChartProps) {
                             boxShadow: config?.shadow,
                           }}
                         >
-                          <Icon className="h-4 w-4 text-white flex-shrink-0 opacity-90" />
-                          <span className="font-semibold text-sm text-white truncate">
+                          <Icon className={`h-4 w-4 flex-shrink-0 opacity-90 ${config?.foregroundClass ?? 'text-accent-foreground'}`} />
+                          <span className={`font-semibold text-sm truncate ${config?.foregroundClass ?? 'text-accent-foreground'}`}>
                             {step.label || STATUS_LABELS[step.etapa] || step.etapa}
                           </span>
                           <div className="ml-auto flex items-baseline gap-1.5 flex-shrink-0">
-                            <span className="text-white font-bold text-lg leading-none">
+                            <span className={`font-bold text-lg leading-none ${config?.foregroundClass ?? 'text-accent-foreground'}`}>
                               {step.cantidad.toLocaleString('es-CL')}
                             </span>
-                            <span className="text-white/75 text-xs">
+                            <span className={`text-xs opacity-75 ${config?.foregroundClass ?? 'text-accent-foreground'}`}>
                               {step.porcentaje.toFixed(1)}%
                             </span>
                           </div>
