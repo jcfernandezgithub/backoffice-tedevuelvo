@@ -12,6 +12,13 @@ function request(status: RefundStatus): RefundRequest {
 }
 
 describe('Etapas del funnel de devolución', () => {
+  test('incluye Documentos pendientes inmediatamente después de En Calificación', () => {
+    const steps = reportsApiClient.getFunnelData({}, [request('qualifying'), request('docs_pending'), request('docs_received')]);
+    const qualifyingIndex = steps.findIndex(step => step.etapa === 'qualifying');
+    expect(steps[qualifyingIndex + 1]?.etapa).toBe('docs_pending');
+    expect(steps[qualifyingIndex + 2]?.etapa).toBe('docs_received');
+    expect(steps.find(step => step.etapa === 'docs_pending')?.cantidad).toBe(1);
+  });
   test('no incluye Aprobadas ni reasigna sus solicitudes a otra etapa', () => {
     const steps = reportsApiClient.getFunnelData({}, [request('approved'), request('paid')]);
     expect(steps.some(step => step.etapa === 'approved')).toBe(false);
