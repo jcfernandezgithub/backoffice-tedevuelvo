@@ -28,7 +28,7 @@ const tabs = [
   { value: 'resumen', label: 'Resumen', disabled: false },
   { value: 'detalle-financiero', label: 'Detalle Financiero', disabled: true },
   { value: 'tendencias', label: 'Tendencias', disabled: true },
-  { value: 'cuellos', label: 'Cuellos de botella', disabled: true },
+  { value: 'cuellos', label: 'Cuellos de botella', disabled: false },
   { value: 'segmentos', label: 'Segmentos', disabled: true },
 ];
 
