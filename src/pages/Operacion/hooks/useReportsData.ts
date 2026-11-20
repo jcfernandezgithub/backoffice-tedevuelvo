@@ -69,12 +69,12 @@ export function useKpisSegmentos(filtros: FiltrosReporte) {
 }
 
 export function useFunnelData(filtros: FiltrosReporte) {
-  const { data: allRefunds = [], isLoading } = useAllRefunds({ since: filtros.fechaDesde, to: filtros.fechaHasta });
+  const { data: allRefunds = [], isLoading, error, refetch, isFetching } = useAllRefunds({ since: filtros.fechaDesde, to: filtros.fechaHasta });
   const data = useMemo(
     () => allRefunds.length ? reportsClient.getFunnelData(filtros, allRefunds) : undefined,
     [allRefunds, filtros]
   );
-  return { data, isLoading };
+  return { data, isLoading, error, refetch, isFetching };
 }
 
 export function useSlaMetrics(filtros: FiltrosReporte) {

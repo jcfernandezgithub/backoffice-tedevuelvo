@@ -44,6 +44,9 @@ interface FunnelChartProps {
   data?: FunnelStep[];
   title: string;
   isLoading?: boolean;
+  error?: Error | null;
+  onRetry?: () => void;
+  isRetrying?: boolean;
 }
 
 const STAGE_CONFIG: Record<string, {
@@ -129,7 +132,7 @@ const STATUS_LABELS: Record<string, string> = {
 const WIDTH_MAX = 100;
 const WIDTH_MIN = 30;
 
-export function FunnelChart({ data, title, isLoading }: FunnelChartProps) {
+export function FunnelChart({ data, title, isLoading, error, onRetry, isRetrying }: FunnelChartProps) {
   const navigate = useNavigate();
   const [selectedEtapa, setSelectedEtapa] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -156,6 +159,32 @@ export function FunnelChart({ data, title, isLoading }: FunnelChartProps) {
     setIsDrawerOpen(false);
     setTimeout(() => setSelectedEtapa(null), 300);
   };
+
+  if (error) {
+    const unauthorized = error.message === 'UNAUTHORIZED';
+    return (
+      <Card>
+        <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+        <CardContent>
+          <div role="alert" className="min-h-64 flex flex-col items-center justify-center gap-3 text-center">
+            <p className="font-medium text-destructive">
+              {unauthorized ? 'Tu sesión venció o ya no es válida' : 'No se pudieron cargar las solicitudes'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {unauthorized ? 'Vuelve a iniciar sesión para consultar el funnel.' : 'Intenta cargar nuevamente las solicitudes.'}
+            </p>
+            {unauthorized ? (
+              <Button onClick={() => navigate('/login')}>Iniciar sesión</Button>
+            ) : onRetry ? (
+              <Button variant="outline" onClick={onRetry} disabled={isRetrying}>
+                {isRetrying ? 'Cargando…' : 'Reintentar'}
+              </Button>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (isLoading) {
     return (

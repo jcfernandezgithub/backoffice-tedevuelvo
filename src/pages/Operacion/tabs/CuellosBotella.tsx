@@ -120,7 +120,7 @@ function calcularTiempoTransicion(
 
 export function TabCuellosBotella() {
   const { filtros } = useFilters();
-  const { data: funnelData, isLoading: loadingFunnel } = useFunnelData(filtros);
+  const { data: funnelData, isLoading: loadingFunnel, error: funnelError, refetch: retryFunnel, isFetching: fetchingFunnel } = useFunnelData(filtros);
   const { data: allRefundsRaw = [], isLoading: loadingRefunds } = useAllRefunds({
     since: filtros.fechaDesde,
     to: filtros.fechaHasta,
@@ -195,6 +195,9 @@ export function TabCuellosBotella() {
         data={funnelData}
         title="Funnel del Proceso de Devolución"
         isLoading={loadingFunnel}
+        error={funnelError}
+        onRetry={() => { void retryFunnel(); }}
+        isRetrying={fetchingFunnel}
       />
 
       {/* Tiempo promedio por etapa */}
