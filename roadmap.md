@@ -1,4 +1,7 @@
 # Envío de Datos al Banco desde CSV
+## Versión 4.5.8
+- [x] Añadir el ojito de visualización de contraseña en el login, con estado accesible y alcance por teclado; verificado en computador y teléfono sin cambiar el envío del formulario.
+- [x] Documentar el cambio en el README y actualizar la versión visible del login a 4.5.8.
 ## Autores del historial
 - [x] Adaptar Solicitudes y Cierre Mensual al contrato aditivo de autores, sin cambiar escrituras, pagos ni datos bancarios.
 - [x] Ocho pruebas de identidad aprobadas; las siete variantes del contrato revisadas en Solicitudes y Cierre Mensual, computador/teléfono y ambos temas con datos sintéticos, conservando observaciones y regreso a Información; mejorado el salto de línea de autores en teléfono.

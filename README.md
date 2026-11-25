@@ -1,8 +1,18 @@
 # Welcome to your Lovable project
 
-## Versión 4.5.7
+## Versión 4.5.8
 
 ## Changelog
+
+### Versión 4.5.8 - 2026-11-25
+
+#### Visor de contraseña en el login
+- El campo **Contraseña** del login incorpora un **ojito** a la derecha que permite ver la contraseña escrita y volver a ocultarla con el mismo botón.
+- El botón alterna el campo entre texto y contraseña, informa su estado a lectores de pantalla (**Mostrar contraseña** / **Ocultar contraseña**) y es alcanzable con el teclado.
+- No altera la validación ni el envío del formulario: la contraseña se envía exactamente igual que antes.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.8**, sin modificar solicitudes, pagos ni reglas de negocio.
 
 ### Versión 4.5.7 - 2026-11-19
 

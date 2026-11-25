@@ -181,7 +181,7 @@ export default function Login() {
 
             <div className="mt-5 pt-4 border-t border-border text-center">
               <p className="text-xs text-muted-foreground">
-              Versión 4.5.7 • © {new Date().getFullYear()} Te devuelvo
+              Versión 4.5.8 • © {new Date().getFullYear()} Te devuelvo
               </p>
             </div>
           </div>
