@@ -21,6 +21,7 @@ import { computeCesantiaTdvDetail } from '@/lib/insuranceBreakdownUtils'
 import { refundAdminApi } from '@/services/refundAdminApi'
 import { getUfValue, formatUf } from '@/services/ufService'
 import { getPlanByAmount } from './pdfGenerators/pol353Config'
+import { getInstitutionDisplayName } from '@/lib/institutionHomologation'
 
 interface RefundExcelData {
   policyNumber: string
@@ -403,6 +404,8 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
           'Comisión neta Intermediacion (UF)': round2(primaNetaUF * COMISION_INTERMEDIACION),
           'Comisión neta recaudación (UF)': round2(primaNetaUF * COMISION_RECAUDACION),
           Tasa: detail ? `${(detail.tasaMensual * 100).toFixed(3)}%` : '',
+          'Institución bancaria': getInstitutionDisplayName(refund.institutionId),
+          'Número de crédito': data?.creditCode || '',
         }
       }
 
