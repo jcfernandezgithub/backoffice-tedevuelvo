@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { BankEmailPreset } from './wizards/BankEmailsWizard'
 import { Package, FileText, Shield, Wallet, Landmark, Mail } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import CartasCorteWizard from './wizards/CartasCorteWizard'
@@ -14,6 +15,7 @@ export default function ProcesosMasivosPage() {
   const [ingresoBusy, setIngresoBusy] = useState(false)
   const [emailBusy, setEmailBusy] = useState(false)
   const busy = ingresoBusy || emailBusy
+  const [bankEmailPreset, setBankEmailPreset] = useState<BankEmailPreset | null>(null)
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -51,14 +53,20 @@ export default function ProcesosMasivosPage() {
         <TabsContent value="certificados" className="mt-0">
           <CertificadosCoberturaWizard />
         </TabsContent>
-        <TabsContent value="pagos" className="mt-0">
-          <PagosMasivosWizard />
+        <TabsContent forceMount value="pagos" className="mt-0 data-[state=inactive]:hidden">
+          <PagosMasivosWizard onRequestBankData={(rows) => {
+            setBankEmailPreset({
+              key: Date.now(),
+              items: rows.map(r => ({ refund: r.refund!, reason: r.bankCheck?.reason || 'Pago rechazado por el banco.' })),
+            })
+            setTab('correos')
+          }} />
         </TabsContent>
         <TabsContent forceMount value="ingreso" className="mt-0 data-[state=inactive]:hidden">
           <IngresoBancarioWizard onBusyChange={setIngresoBusy} />
         </TabsContent>
         <TabsContent forceMount value="correos" className="mt-0 data-[state=inactive]:hidden">
-          <BankEmailsWizard active={tab === 'correos'} onBusyChange={setEmailBusy} />
+          <BankEmailsWizard active={tab === 'correos'} onBusyChange={setEmailBusy} preset={bankEmailPreset} onPresetDismiss={() => setBankEmailPreset(null)} />
         </TabsContent>
       </Tabs>
     </div>

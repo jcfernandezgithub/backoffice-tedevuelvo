@@ -16,7 +16,12 @@ import { loadAllBankEmailRecipients } from '../services/bankEmailSelection'
 
 const money = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value) : 'Sin monto'
 
-export default function BankEmailsWizard({ active, onBusyChange }: { active: boolean; onBusyChange: (busy: boolean) => void }) {
+/** Solicitudes precargadas desde Pagos cuando el banco rechazó la transferencia. */
+export type BankEmailPreset = { key: number; items: { refund: RefundRequest; reason: string }[] }
+
+export default function BankEmailsWizard({ active, onBusyChange, preset, onPresetDismiss }: {
+  active: boolean; onBusyChange: (busy: boolean) => void; preset?: BankEmailPreset | null; onPresetDismiss?: () => void
+}) {
   const { user } = useAuth()
   const [page, setPage] = useState(1)
   const [text, setText] = useState('')
@@ -47,6 +52,12 @@ export default function BankEmailsWizard({ active, onBusyChange }: { active: boo
     attempted.current.clear()
   }, [scope])
   useEffect(() => () => { selectionController.current?.abort() }, [])
+  // Al llegar desde Pagos, reemplaza la selección por las solicitudes rechazadas que pueden recibir el correo.
+  useEffect(() => {
+    if (!preset) return
+    setResults([])
+    setSelected(new Map(preset.items.filter(i => !bankEmailEligibility(i.refund)).map(i => [i.refund.id, i.refund])))
+  }, [preset?.key])
   useEffect(() => {
     if (!busy) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
@@ -122,6 +133,24 @@ export default function BankEmailsWizard({ active, onBusyChange }: { active: boo
         {selectingAll ? 'Seleccionando todas…' : `Seleccionar todas (${data?.total ?? 0})`}
       </Button>
     </div>
+    {preset && preset.items.length > 0 && <div role="status" className="rounded-md border border-primary/40 bg-primary/5 p-4 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-medium flex items-center gap-2"><AlertCircle className="h-4 w-4 text-primary" />{preset.items.length} {preset.items.length === 1 ? 'solicitud precargada' : 'solicitudes precargadas'} desde Pagos</p>
+          <p className="text-sm text-muted-foreground mt-1">El banco rechazó estas transferencias. Revisa la selección y pulsa «Enviar a seleccionados» para pedir nuevamente los datos bancarios al cliente.</p>
+        </div>
+        <Button type="button" variant="ghost" size="sm" disabled={controlsDisabled} onClick={() => { onPresetDismiss?.(); setSelected(new Map()) }}>Descartar</Button>
+      </div>
+      <ul className="divide-y rounded-md border bg-background text-sm">
+        {preset.items.map(({ refund, reason }) => {
+          const blocked = bankEmailEligibility(refund)
+          return <li key={refund.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <div className="min-w-0"><p className="font-medium">{refund.fullName} <span className="font-mono text-xs text-muted-foreground">{refund.rut}</span></p><p className="text-xs text-muted-foreground">{reason}</p></div>
+            <span className={`text-xs ${blocked ? 'text-destructive' : 'text-muted-foreground'}`}>{blocked ? `No se puede enviar: ${blocked}` : selected.has(refund.id) ? 'Seleccionada' : 'No seleccionada'}</span>
+          </li>
+        })}
+      </ul>
+    </div>}
     {selectionError && <div role="alert" className="border border-destructive rounded-md p-4 text-destructive">{selectionError}</div>}
     {error && <div role="alert" className="border border-destructive rounded-md p-4 text-destructive">{error.message === 'UNAUTHORIZED' ? 'La sesión venció. Vuelve a ingresar para cargar las solicitudes.' : error.message}</div>}
     <div className="overflow-x-auto border rounded-md">

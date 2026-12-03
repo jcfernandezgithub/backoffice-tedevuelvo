@@ -60,12 +60,15 @@ export function StepDot({ active, done, label }: { active: boolean; done: boolea
 }
 
 export function KpiCard({
-  label, value, total, variant,
+  label, value, total, variant, onClick, actionLabel,
 }: {
   label: string
   value: number | string
   total?: number
   variant: 'success' | 'warning' | 'danger' | 'info'
+  /** Convierte la tarjeta en botón con una acción visible. */
+  onClick?: () => void
+  actionLabel?: string
 }) {
   const styles: Record<string, string> = {
     success: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 dark:border-emerald-800',
@@ -74,6 +77,17 @@ export function KpiCard({
     info: 'border-sky-300 bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-200 dark:border-sky-800',
   }
   const pct = typeof value === 'number' && total && total > 0 ? Math.round((value / total) * 100) : null
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick}
+        className={`group rounded-lg border p-4 text-left w-full transition hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${styles[variant]}`}>
+        <p className="text-xs font-medium uppercase tracking-wide opacity-80">{label}</p>
+        <p className="text-2xl font-bold mt-1">{value}</p>
+        {pct !== null && <p className="text-xs opacity-70 mt-0.5">{pct}% del total</p>}
+        {actionLabel && <p className="text-xs font-semibold mt-2 underline-offset-2 group-hover:underline">{actionLabel} →</p>}
+      </button>
+    )
+  }
   return (
     <div className={`rounded-lg border p-4 ${styles[variant]}`}>
       <p className="text-xs font-medium uppercase tracking-wide opacity-80">{label}</p>

@@ -99,7 +99,7 @@ function resultBadge(s: ResultStatus) {
   )
 }
 
-export default function PagosMasivosWizard() {
+export default function PagosMasivosWizard({ onRequestBankData }: { onRequestBankData?: (rows: ResolvedRow[]) => void } = {}) {
   const [phase, setPhase] = useState<Phase>('upload')
   const [fileName, setFileName] = useState('')
   const [parseError, setParseError] = useState('')
@@ -136,6 +136,9 @@ export default function PagosMasivosWizard() {
     () => (usedPayroll ? rows.filter(r => r.bankCheck && r.bankCheck.status !== 'paid') : []),
     [rows, usedPayroll],
   )
+  const bankRejected = useMemo(() => bankBlocked.filter(r => r.bankCheck?.status === 'rejected'), [bankBlocked])
+  const problemCount = rows.filter(r => r.rowStatus === 'not_found' || r.rowStatus === 'invalid').length + bankRejected.length
+  const requestableRejected = bankRejected.filter(r => r.refund && r.rowStatus === 'ready')
   const visibleRows = bankFilter === 'blocked' ? bankBlocked : rows
   const selectedRows = useMemo(
     () => readyRows.filter(r => selected.has(r.lineNumber)),
@@ -439,7 +442,11 @@ export default function PagosMasivosWizard() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <KpiCard label="Seleccionadas" value={selectedRows.length} total={rows.length} variant="success" />
               <KpiCard label="No elegibles" value={rows.filter(r => r.rowStatus === 'wrong_status').length} total={rows.length} variant="warning" />
-              <KpiCard label="Con problema" value={rows.filter(r => r.rowStatus === 'not_found' || r.rowStatus === 'invalid').length} total={rows.length} variant="danger" />
+              <KpiCard label="Con problema" value={problemCount} total={rows.length} variant="danger"
+                onClick={requestableRejected.length > 0 && onRequestBankData ? () => onRequestBankData(requestableRejected) : undefined}
+                actionLabel={requestableRejected.length > 0
+                  ? `Pedir datos bancarios de nuevo (${requestableRejected.length} rechazada${requestableRejected.length === 1 ? '' : 's'})`
+                  : undefined} />
               <KpiCard label="Monto a pagar" value={clp(selectedTotal)} variant="info" />
             </div>
 
