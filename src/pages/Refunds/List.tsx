@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { refundAdminApi, SearchParams } from '@/services/refundAdminApi'
+import { HistoricalSearchParams, refundAdminApi, SearchParams } from '@/services/refundAdminApi'
+import { historicalSearchErrorMessage, listQueryMode } from '@/lib/historicalRefundSearch'
 import { authService } from '@/services/authService'
 import { policyMinimumValueService } from '@/services/policyMinimumValueService'
 import { alianzasService } from '@/services/alianzasService'
@@ -72,51 +73,6 @@ const toLocalDateString = (date: Date): string => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-// Obtener el estado que tenía una solicitud en una fecha específica
-const getStatusAtDate = (refund: any, dateStr: string): RefundStatus | null => {
-  if (!refund.statusHistory || !Array.isArray(refund.statusHistory) || refund.statusHistory.length === 0) {
-    return refund.status // fallback al estado actual
-  }
-
-  // Convertir la fecha límite al final del día
-  const limitDate = new Date(dateStr + 'T23:59:59.999Z')
-
-  // Filtrar entradas hasta la fecha indicada y tomar la última
-  const entriesBeforeDate = refund.statusHistory
-    .filter((entry: any) => new Date(entry.at) <= limitDate)
-    .sort((a: any, b: any) => new Date(a.at).getTime() - new Date(b.at).getTime())
-
-  if (entriesBeforeDate.length === 0) return null // no existía aún
-
-  const lastEntry = entriesBeforeDate[entriesBeforeDate.length - 1]
-  return (lastEntry.to?.toLowerCase() || refund.status) as RefundStatus
-}
-
-// Verificar si una solicitud TRANSITÓ a un estado dado durante un rango de fechas
-// Busca en el statusHistory si existe una transición AL estado objetivo
-// cuyo timestamp (entry.at) cae dentro de [fromStr, toStr]
-// NO requiere que el estado actual coincida — captura toda solicitud que pasó por ese estado en el período
-// Usa comparación de strings ISO (split('T')[0]) para evitar problemas de timezone
-const wasInStatusDuringRange = (refund: any, targetStatus: RefundStatus, fromStr: string, toStr: string): boolean => {
-  if (!refund.statusHistory || !Array.isArray(refund.statusHistory) || refund.statusHistory.length === 0) {
-    return false
-  }
-
-  return refund.statusHistory.some((entry: any) => {
-    const entryStatus = (entry.to?.toLowerCase() || '') as string
-    if (entryStatus !== targetStatus) return false
-
-    const fromStatus = entry.from?.toLowerCase() || ''
-    if (fromStatus === entryStatus) return false
-
-    if (!entry.at) return false
-    const transDate = entry.at.split('T')[0]
-    if (fromStr && transDate < fromStr) return false
-    if (toStr && transDate > toStr) return false
-    return true
-  })
 }
 
 const getStatusColors = (status: RefundStatus): string => {
@@ -218,11 +174,6 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   // búsqueda normal por rango de fechas).
   const initialHistorical = searchParams.get('historical') === 'true'
   const [historicalStatusMode, setHistoricalStatusMode] = useState(initialHistorical)
-  // Cuando viene desde una caluga de Operación, restringir el resultado a las
-  // solicitudes que ACTUALMENTE están en ese estado Y entraron a él dentro del rango.
-  // Esto alinea el conteo del listado con el de la caluga (evita contar transiciones
-  // de solicitudes que ya avanzaron a otro estado).
-  const currentStatusOnly = searchParams.get('currentStatusOnly') === 'true'
   const [sortField, setSortField] = useState<string>('createdAt')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   
@@ -241,6 +192,8 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     page: 1,
     limit: 20,
   })
+  const [historicalFilters, setHistoricalFilters] = useState<HistoricalSearchParams | null>(null)
+  const [historicalValidationMessage, setHistoricalValidationMessage] = useState<string | null>(null)
   const [useSearchEndpoint, setUseSearchEndpoint] = useState(false)
   const [activeOverdueFilter, setActiveOverdueFilter] = useState<string | null>(null)
 
@@ -266,22 +219,19 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   const minRefundValue = minRefundConfig?.minimumValue ?? null
 
-  // En modo histórico también usamos el endpoint de búsqueda por updatedAt
-  // (mismos filtros, misma respuesta que /search pero filtrando por updatedAt)
-
   // Query para listado inicial (listV2)
   const { data: listData, isLoading: isListLoading, error: listError, refetch: refetchList } = useQuery({
     queryKey: ['refunds-list', filters],
-    queryFn: () => refundAdminApi.list(filters),
+    queryFn: ({ signal }) => refundAdminApi.list(filters, signal),
     retry: false,
     staleTime: 30 * 1000,
-    enabled: !documentsActive && !useSearchEndpoint && !historicalStatusMode,
+    enabled: !documentsActive && listQueryMode(historicalStatusMode, useSearchEndpoint, false) === 'list',
   })
   
   // Query para búsqueda (search endpoint)
   const { data: searchData, isLoading: isSearchLoading, error: searchError, refetch: refetchSearch } = useQuery({
     queryKey: ['refunds-search', searchFilters],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       // Multi-status: el backend no acepta listas de estados. Disparamos una búsqueda
       // por cada estado (paginando todas sus páginas) y mergeamos los resultados.
       const statusList = (searchFilters as any)._statusList as string[] | undefined
@@ -291,7 +241,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         delete baseFilters.status
 
         const fetchAllForStatus = async (st: string) => {
-          const first = await refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page: 1, limit: 100 })
+          const first = await refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page: 1, limit: 100 }, signal)
           if (first.total <= 100) return first.items
           const totalPages = Math.ceil(first.total / 100)
           const rest = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
@@ -300,7 +250,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
           for (let i = 0; i < rest.length; i += BATCH) {
             const batch = rest.slice(i, i + BATCH)
             const results = await Promise.all(
-              batch.map(page => refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page, limit: 100 }))
+              batch.map(page => refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page, limit: 100 }, signal))
             )
             results.forEach(r => { items = items.concat(r.items) })
           }
@@ -330,55 +280,33 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         }
       }
 
-      // En modo histórico, paginar para obtener todos los resultados (max 100 por página)
-      if (searchFilters.limit === 100 && historicalStatusMode) {
-        // Primera petición para obtener el total
-        const firstPage = await refundAdminApi.searchByUpdatedAt({ ...searchFilters, page: 1, limit: 100 })
-        if (firstPage.total <= 100) return firstPage
-        
-        // Calcular páginas restantes y obtener en paralelo (lotes de 5)
-        const totalPages = Math.ceil(firstPage.total / 100)
-        const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
-        let allItems = [...firstPage.items]
-        
-        const BATCH_SIZE = 5
-        for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
-          const batch = remainingPages.slice(i, i + BATCH_SIZE)
-          const results = await Promise.all(
-            batch.map(page => refundAdminApi.searchByUpdatedAt({ ...searchFilters, page, limit: 100 }))
-          )
-          results.forEach(r => allItems = allItems.concat(r.items))
-        }
-        
-        return { ...firstPage, items: allItems, total: firstPage.total, page: 1, pageSize: allItems.length, totalPages: 1, hasNext: false, hasPrev: false }
-      }
-      return refundAdminApi.searchByUpdatedAt(searchFilters)
+      return refundAdminApi.searchByUpdatedAt(searchFilters, signal)
     },
     retry: false,
     staleTime: 30 * 1000,
-    enabled: !documentsActive && (useSearchEndpoint || historicalStatusMode),
+    enabled: !documentsActive && listQueryMode(historicalStatusMode, useSearchEndpoint, false) === 'search',
   })
 
-  const historicalData = useMemo(() => {
-    // Omitir solicitudes canceladas del cálculo Call Center
-    const items = searchData?.items ?? []
-    const filtered = items.filter((r: any) => r.status?.toLowerCase() !== 'canceled')
-    return {
-      total: filtered.length,
-      page: 1,
-      pageSize: filtered.length,
-      totalPages: 1,
-      hasNext: false,
-      hasPrev: false,
-      items: filtered,
-    }
-  }, [searchData])
-  
+  // Estado en fecha: una página por llamada, filtrada y paginada en el servidor.
+  const {
+    data: historicalData,
+    isLoading: isHistoricalLoading,
+    error: historicalError,
+    refetch: refetchHistorical,
+  } = useQuery({
+    queryKey: ['refunds-historical-v1', historicalFilters],
+    queryFn: ({ signal }) => refundAdminApi.searchHistorical(historicalFilters!, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 30 * 1000,
+    enabled: !documentsActive && listQueryMode(historicalStatusMode, useSearchEndpoint, historicalFilters !== null) === 'historical',
+  })
+
   // Unificar datos según el endpoint/modo usado
   const data = documentsActive ? documentUploadsList(uploads.denied ? undefined : uploads.results.data) : historicalStatusMode ? historicalData : (useSearchEndpoint ? searchData : listData)
-  const isLoading = documentsActive ? uploads.results.isLoading : historicalStatusMode ? isSearchLoading : (useSearchEndpoint ? isSearchLoading : isListLoading)
-  const error = documentsActive ? (uploads.results.error ?? (uploads.denied ? uploads.weekly.error : null)) : historicalStatusMode ? searchError : (useSearchEndpoint ? searchError : listError)
-  const refetch = documentsActive ? uploads.refresh : historicalStatusMode ? refetchSearch : (useSearchEndpoint ? refetchSearch : refetchList)
+  const isLoading = documentsActive ? uploads.results.isLoading : historicalStatusMode ? isHistoricalLoading : (useSearchEndpoint ? isSearchLoading : isListLoading)
+  const error = documentsActive ? (uploads.results.error ?? (uploads.denied ? uploads.weekly.error : null)) : historicalStatusMode ? historicalError : (useSearchEndpoint ? searchError : listError)
+  const refetch = documentsActive ? uploads.refresh : historicalStatusMode ? refetchHistorical : (useSearchEndpoint ? refetchSearch : refetchList)
 
   // Fetch partners para mostrar nombres de alianzas
   const { data: partnersData } = useQuery({
@@ -445,6 +373,20 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   // Ejecuta la búsqueda con los filtros locales actuales usando el endpoint search
   const handleSearch = async () => {
+    setHistoricalValidationMessage(null)
+    if (historicalStatusMode) {
+      if (!localFilters.from || !localFilters.to) {
+        setHistoricalFilters(null)
+        setHistoricalValidationMessage('Para usar Estado en fecha debes completar Desde y Hasta.')
+        return
+      }
+      if (localFilters.from > localFilters.to) {
+        setHistoricalFilters(null)
+        setHistoricalValidationMessage('La fecha Desde no puede ser posterior a Hasta.')
+        return
+      }
+    }
+
     // Determinar valor de signatureStatus para el servidor
     let signatureStatusValue: 'signed' | null | undefined = undefined
     if (mandateFilter === 'signed') {
@@ -494,32 +436,23 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
       }
     }
 
+    const selectedStatus = localFilters.status ? String(localFilters.status) : undefined
+    const isMultiStatus = !!selectedStatus?.includes(',')
     const newSearchFilters: SearchParams = {
       q: localFilters.search || undefined,
-      // En modo histórico, NO enviamos el status al servidor para traer todas las solicitudes
-      // y filtrar localmente por el estado que tenían en la fecha seleccionada
-      // Si el status contiene múltiples valores separados por coma (ej: desde las calugas
-      // de Operación "En Proceso Operativo"), el backend no acepta listas — omitimos el
-      // filtro server-side y disparamos N búsquedas en paralelo (una por estado) desde
-      // el queryFn (ver `_statusList`).
+      // Estado en fecha envía todos los estados al servicio histórico; la búsqueda
+      // normal multiestado dispara una consulta por estado (ver `_statusList`).
       status: historicalStatusMode
-        ? undefined
-        : (localFilters.status && !String(localFilters.status).includes(',')
-            ? localFilters.status
-            : undefined),
-      // Marcador consumido por el queryFn para gatillar el modo multi-status.
-      ...(localFilters.status && String(localFilters.status).includes(',')
-        ? { _statusList: String(localFilters.status).split(',').map(s => s.trim()).filter(Boolean) } as any
+        ? selectedStatus
+        : (selectedStatus && !isMultiStatus ? selectedStatus : undefined),
+      ...(!historicalStatusMode && isMultiStatus
+        ? { _statusList: selectedStatus!.split(',').map(s => s.trim()).filter(Boolean) } as any
         : {}),
-      sort: 'recent', // Por defecto más recientes
-      // En modo histórico usamos searchByUpdatedAt: from/to filtran por updatedAt en backend.
+      sort: 'recent',
       from: localFilters.from || undefined,
       to: localFilters.to || undefined,
       page: 1,
-      // En modo histórico pedimos más resultados ya que filtraremos localmente
-      limit: historicalStatusMode || (localFilters.status && String(localFilters.status).includes(','))
-        ? 100
-        : (filters.pageSize || 20),
+      limit: !historicalStatusMode && isMultiStatus ? 100 : (filters.pageSize || 20),
       signatureStatus: signatureStatusValue,
       insuranceToEvaluate: insuranceTypeFilter !== 'all' ? insuranceTypeFilter.toUpperCase() : undefined,
       isPartner: isPartnerValue,
@@ -533,9 +466,27 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     // Invalidar primero: garantiza que cada clic en Buscar ejecute la búsqueda
     // aunque los filtros sean idénticos a los de la búsqueda anterior (la key
     // cacheada estaría fresca por staleTime y React Query no re-fetchería).
-    queryClient.invalidateQueries({ queryKey: ['refunds-search'] })
+    if (historicalStatusMode) {
+      setHistoricalFilters({
+        ...newSearchFilters,
+        from: localFilters.from!,
+        to: localFilters.to!,
+        institutionId: institutionFilter !== 'all' ? institutionFilter : undefined,
+        nroPoliza: nroPolizaFilter.trim() || undefined,
+        nroCredito: nroCreditoFilter.trim() || undefined,
+      })
+    } else {
+      setHistoricalFilters(null)
+    }
+
+    queryClient.invalidateQueries({ queryKey: [historicalStatusMode ? 'refunds-historical-v1' : 'refunds-search'] })
     setSearchFilters(newSearchFilters)
     setUseSearchEndpoint(true)
+    setHistoricalPage(1)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
     
     // Guardar filtros locales aplicados (los que no soporta el servidor)
     setAppliedLocalFilters({
@@ -551,7 +502,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     // Actualizar URL params
     const params = new URLSearchParams()
     if (newSearchFilters.q) params.set('q', newSearchFilters.q)
-    if (newSearchFilters.status) params.set('status', newSearchFilters.status)
+    if (selectedStatus) params.set('status', selectedStatus)
     if (newSearchFilters.origin) params.set('origin', newSearchFilters.origin)
     if (newSearchFilters.from) params.set('from', newSearchFilters.from)
     if (newSearchFilters.to) params.set('to', newSearchFilters.to)
@@ -560,6 +511,9 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     if (insuranceTypeFilter !== 'all') params.set('insuranceType', insuranceTypeFilter)
     if (allianceFilter !== 'all') params.set('alliance', allianceFilter)
     if (institutionFilter !== 'all') params.set('institution', institutionFilter)
+    if (nroPolizaFilter.trim()) params.set('nroPoliza', nroPolizaFilter.trim())
+    if (nroCreditoFilter.trim()) params.set('nroCredito', nroCreditoFilter.trim())
+    if (historicalStatusMode) params.set('historical', 'true')
     searchParams.forEach((value, key) => { if (key.startsWith('cc_') || key === 'ccTab') params.set(key, value) })
     params.set('page', '1')
     setSearchParams(params)
@@ -567,20 +521,22 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   const handlePageChange = (newPage: number) => {
     if (documentsActive) { applyUploads({ ...uploadFilters, page: newPage }); return }
-    if (historicalStatusMode || activeOverdueFilter) {
-      // En modo histórico, paginación local
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
+
+    if (historicalStatusMode) {
+      setHistoricalFilters(prev => prev ? { ...prev, page: newPage } : prev)
+    } else if (activeOverdueFilter || multiStatusMode) {
       setHistoricalPage(newPage)
       return
-    }
-    
-    if (useSearchEndpoint) {
-      const newSearchFilters = { ...searchFilters, page: newPage }
-      setSearchFilters(newSearchFilters)
+    } else if (useSearchEndpoint) {
+      setSearchFilters(prev => ({ ...prev, page: newPage }))
     } else {
-      const newFilters = { ...filters, page: newPage }
-      setFilters(newFilters)
+      setFilters(prev => ({ ...prev, page: newPage }))
     }
-    
+
     const params = new URLSearchParams(searchParams)
     params.set('page', String(newPage))
     setSearchParams(params)
@@ -606,6 +562,12 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     })
     setFilters(clearedFilters)
     setSearchFilters({ page: 1, limit: 20 })
+    setHistoricalFilters(null)
+    setHistoricalValidationMessage(null)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
     setUseSearchEndpoint(false) // Volver a usar listV2
     setMandateFilter('all')
     setOriginFilter('all')
@@ -632,6 +594,26 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     setSearchParams(retainedParams)
   }
   
+  const handleHistoricalModeChange = (checked: boolean) => {
+    setHistoricalStatusMode(checked)
+    setHistoricalFilters(null)
+    setHistoricalValidationMessage(
+      checked && (!localFilters.from || !localFilters.to)
+        ? 'Para usar Estado en fecha debes completar Desde y Hasta.'
+        : null,
+    )
+    setActiveOverdueFilter(null)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
+    const params = new URLSearchParams(searchParams)
+    if (checked) params.set('historical', 'true')
+    else params.delete('historical')
+    params.set('page', '1')
+    setSearchParams(params)
+  }
+
   const handleOriginFilterChange = (value: string) => {
     setOriginFilter(value)
   }
@@ -673,6 +655,8 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   // Cargar todas las solicitudes de todas las páginas
   const handleSelectAllPages = async () => {
+    // Estado en fecha limita la selección a la página visible.
+    if (historicalStatusMode) return
     setIsLoadingAllPages(true)
     
     // Cancelar fetch anterior si existe
@@ -682,8 +666,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     allPagesAbortRef.current = new AbortController()
 
     try {
-      // En modo histórico, ya tenemos todos los datos localmente
-      if (historicalStatusMode || activeOverdueFilter) {
+      if (activeOverdueFilter) {
         const allIds = new Set(overdueFilteredItems.map((r: any) => r.id))
         setSelectedRefunds(allIds)
         setAllPagesRefunds(overdueFilteredItems as RefundRequest[])
@@ -788,6 +771,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   const handleSort = (field: string) => {
     if (documentsActive) return
+    if (historicalStatusMode && field !== 'createdAt') return
     const newDirection = sortField === field && sortDirection === 'asc' ? 'desc' : 'asc'
     setSortField(field)
     setSortDirection(newDirection)
@@ -795,16 +779,29 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     // Para createdAt, además enviamos al backend (recent/old) para ordenar todo el dataset
     if (field === 'createdAt') {
       const apiSort: 'recent' | 'old' = newDirection === 'desc' ? 'recent' : 'old'
-      if (useSearchEndpoint) {
+      if (historicalStatusMode) {
+        setHistoricalFilters(prev => prev ? { ...prev, sort: apiSort, page: 1 } : prev)
+      } else if (useSearchEndpoint) {
         setSearchFilters(prev => ({ ...prev, sort: apiSort, page: 1 }))
       } else {
         const newFilters = { ...filters, sort: apiSort as any, page: 1 }
         setFilters(newFilters)
       }
+      setSelectedRefunds(new Set())
+      setSelectAll(false)
+      setAllPagesSelected(false)
+      setAllPagesRefunds([])
     }
   }
 
+  const getSortHeaderClass = (field: string) => (
+    historicalStatusMode && field !== 'createdAt'
+      ? 'select-none text-muted-foreground'
+      : 'cursor-pointer hover:bg-muted/50 select-none'
+  )
+
   const SortIcon = ({ field }: { field: string }) => {
+    if (historicalStatusMode && field !== 'createdAt') return null
     if (sortField !== field) {
       return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />
     }
@@ -863,7 +860,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
       } else {
         toast({
           title: 'Error',
-          description: errorMessage,
+          description: historicalStatusMode && !documentsActive ? historicalSearchErrorMessage(error) : errorMessage,
           variant: 'destructive',
         })
       }
@@ -907,6 +904,9 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   const locallyFilteredItems = useMemo(() => {
     if (documentsActive) return preSortedItems
     let result = preSortedItems
+
+    // El backend ya aplicó todos los filtros históricos antes de paginar.
+    if (historicalStatusMode) return result
 
     // Guardrail: si hay estado seleccionado, asegurar match por estado actual
     // (protege inconsistencias del backend en filtros por status)
@@ -956,28 +956,8 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
       })
     }
 
-    // durante el rango de fechas [from, to], sin importar su estado actual
-    if (historicalStatusMode && localFilters.status) {
-      const fromDate = localFilters.from || '2000-01-01'
-      const toDate = localFilters.to || toLocalDateString(new Date())
-      
-      // Soportar múltiples estados separados por coma (ej: desde banner Proceso Operativo)
-      const statusList = (localFilters.status as string).split(',').map(s => s.trim()).filter(Boolean)
-      
-      result = result.filter((r: any) => 
-        statusList.some(st => wasInStatusDuringRange(r, st as any, fromDate, toDate))
-      )
-
-      // Restricción adicional: si viene desde una caluga de Operación,
-      // el estado ACTUAL debe ser uno de los seleccionados.
-      if (currentStatusOnly) {
-        const lcStatusList = statusList.map(s => s.toLowerCase())
-        result = result.filter((r: any) => lcStatusList.includes((r.status?.toLowerCase() || '')))
-      }
-    }
-    
     return result
-  }, [documentsActive, preSortedItems, appliedLocalFilters, historicalStatusMode, currentStatusOnly, localFilters.from, localFilters.to, localFilters.status])
+  }, [documentsActive, preSortedItems, appliedLocalFilters, historicalStatusMode, localFilters.status])
   
   // Calcular solicitudes con tiempo excedido
   const { overdueStages, overdueRefundIds } = useOverdueData(locallyFilteredItems)
@@ -1000,11 +980,11 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   }, [overdueFilteredItems.length])
 
   // Detectar modo multi-status (status con comas => se pagina localmente)
-  const multiStatusMode = !!(localFilters.status && String(localFilters.status).includes(','))
+  const multiStatusMode = !historicalStatusMode && !!(localFilters.status && String(localFilters.status).includes(','))
 
   // En modo histórico/multi-status, paginar localmente; en modo normal, usar datos del servidor
   const paginatedItems = useMemo(() => {
-    if (!documentsActive && (historicalStatusMode || activeOverdueFilter || multiStatusMode)) {
+    if (!documentsActive && !historicalStatusMode && (activeOverdueFilter || multiStatusMode)) {
       const start = (historicalPage - 1) * historicalPageSize
       return overdueFilteredItems.slice(start, start + historicalPageSize)
     }
@@ -1013,7 +993,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
 
   // Ordenamiento client-side aplicado sobre la página/lista visible
   const sortedPaginatedItems = useMemo(() => {
-    if (documentsActive || !sortField) return paginatedItems
+    if (documentsActive || historicalStatusMode || !sortField) return paginatedItems
     const getValue = (r: any): any => {
       switch (sortField) {
         case 'publicId': return r.publicId || ''
@@ -1035,7 +1015,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
       if (av > bv) return 1 * dir
       return 0
     })
-  }, [documentsActive, paginatedItems, sortField, sortDirection])
+  }, [documentsActive, paginatedItems, sortField, sortDirection, historicalStatusMode])
 
 
   // IDs para consultar mandatos - solo los items VISIBLES en la página actual
@@ -1073,10 +1053,10 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   const isMandateLoading = false
   
   // sortedItems para exportar - en modo histórico contiene TODOS los items filtrados (no paginados)
-  const sortedItems = historicalStatusMode ? locallyFilteredItems : locallyFilteredItems
+  const sortedItems = locallyFilteredItems
 
   // Usar paginación del servidor, pero en modo histórico/overdue/multi-status el total es local
-  const localPaginationMode = !documentsActive && (historicalStatusMode || activeOverdueFilter || multiStatusMode)
+  const localPaginationMode = !documentsActive && !historicalStatusMode && (activeOverdueFilter || multiStatusMode)
   const totalFiltered = localPaginationMode ? overdueFilteredItems.length : normalizedData.total
   const totalPages = localPaginationMode
     ? Math.max(1, Math.ceil(overdueFilteredItems.length / historicalPageSize))
@@ -1088,18 +1068,25 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   const startIndex = (currentPage - 1) * (localPaginationMode ? historicalPageSize : normalizedData.pageSize)
 
   // Helper: obtener el estado a mostrar según el modo (actual o histórico)
-  const getDisplayStatus = useCallback((refund: any): RefundStatus => {
-    if (documentsActive || !historicalStatusMode || !localFilters.to) return refund.status
-    const historical = getStatusAtDate(refund, localFilters.to)
-    return historical || refund.status
-  }, [documentsActive, historicalStatusMode, localFilters.to])
+  // El estado actual permanece intacto; en Estado en fecha se muestra el del servidor.
+  const getDisplayStatus = useCallback((refund: any): RefundStatus | null => {
+    if (documentsActive || !historicalStatusMode) return refund.status
+    return refund.statusAtDate ?? null
+  }, [documentsActive, historicalStatusMode])
+  const historicalView = historicalStatusMode && !documentsActive
 
   return (
     <div className="p-3 md:p-6 space-y-4 md:space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <h1 className="text-2xl md:text-3xl font-bold">{title}</h1>
         <div className="flex flex-wrap gap-2">
-          {!isMobile && !documentsActive && (
+          {!isMobile && !documentsActive && historicalStatusMode && (
+            <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              <Info className="h-4 w-4 shrink-0" />
+              Exportación del estado en fecha pendiente de habilitación
+            </div>
+          )}
+          {!isMobile && !documentsActive && !historicalStatusMode && (
             <>
               <ExportToExcelDialog 
                 refunds={sortedItems as RefundRequest[]} 
@@ -1355,8 +1342,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                 <Switch
                   id="historical-status"
                   checked={historicalStatusMode}
-                  onCheckedChange={setHistoricalStatusMode}
-                  disabled={!localFilters.to}
+                  onCheckedChange={handleHistoricalModeChange}
                 />
                 <label
                   htmlFor="historical-status"
@@ -1370,7 +1356,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
               </div>
               {historicalStatusMode && (
                 <span className="text-xs text-muted-foreground">
-                  Mostrando el estado que tenían las solicitudes en la fecha seleccionada
+                  Movimientos del período y estado al cierre de Hasta
                 </span>
               )}
             </div>
@@ -1424,6 +1410,12 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         </CardContent>
       </Card>}
 
+      {!documentsActive && historicalValidationMessage && (
+        <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+          {historicalValidationMessage}
+        </div>
+      )}
+
       {/* Banner modo histórico */}
       {!documentsActive && historicalStatusMode && (
         <div className="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-4 py-3 animate-fade-in">
@@ -1435,7 +1427,8 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
               Modo histórico activo
             </p>
             <p className="text-xs text-blue-700 dark:text-blue-400">
-              La columna "Estado" muestra el estado que tenía cada solicitud al {localFilters.to ? new Date(localFilters.to + 'T12:00:00').toLocaleDateString('es-CL') : 'la fecha seleccionada'}. 
+              Solicitudes con movimientos de estado entre {localFilters.from || 'Desde'} y {localFilters.to || 'Hasta'}.
+              Estado mostrado al cierre de {localFilters.to || 'Hasta'}, hora de Chile.
               Si difiere del actual, verás un ícono <ArrowRightLeft className="inline h-3 w-3" />.
             </p>
           </div>
@@ -1443,15 +1436,21 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
             variant="ghost"
             size="sm"
             className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 shrink-0"
-            onClick={() => setHistoricalStatusMode(false)}
+            onClick={() => handleHistoricalModeChange(false)}
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
       )}
 
-      {/* Banner de alertas de tiempo excedido */}
-      {!documentsActive && <OverdueAlertsBanner
+      {!documentsActive && historicalStatusMode && (historicalData?.historical.unknownStatusCount ?? 0) > 0 && (
+        <div className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+          {historicalData!.historical.unknownStatusCount} solicitud(es) tienen un estado histórico no determinado.
+        </div>
+      )}
+
+      {/* Banner de alertas de tiempo excedido (requiere historial completo, ausente en Estado en fecha) */}
+      {!documentsActive && !historicalStatusMode && <OverdueAlertsBanner
         refunds={locallyFilteredItems}
         activeOverdueFilter={activeOverdueFilter}
         onFilterByOverdue={(stageKey) => {
@@ -1480,14 +1479,41 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
+          ) : historicalView && error ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+              <AlertCircle className="h-6 w-6 text-destructive" />
+              <p className="max-w-xl text-sm text-muted-foreground">{historicalSearchErrorMessage(error)}</p>
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                Reintentar
+              </Button>
+            </div>
+          ) : historicalView && !historicalFilters ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Completa el rango de fechas y pulsa Buscar.
+            </div>
+          ) : paginatedItems.length === 0 && historicalView && totalFiltered > 0 ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Esta página quedó fuera del rango actual. El total recibido es {totalFiltered} solicitudes.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => handlePageChange(1)}>
+                Volver a la primera página
+              </Button>
+            </div>
           ) : paginatedItems.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               No se encontraron solicitudes
             </div>
           ) : (
             <>
-              {/* Banner de selección multi-página (estilo Gmail) */}
-              {!documentsActive && selectAll && totalFiltered > paginatedItems.length && !allPagesSelected && (
+              {historicalView && selectedRefunds.size > 0 && (
+                <div className="mb-3 rounded-md border bg-muted/30 px-4 py-2 text-center text-sm">
+                  {selectedRefunds.size} solicitud(es) seleccionada(s) de esta página.
+                </div>
+              )}
+
+              {/* Banner de selección multi-página (estilo Gmail); no aplica a Estado en fecha */}
+              {!documentsActive && !historicalStatusMode && selectAll && totalFiltered > paginatedItems.length && !allPagesSelected && (
                 <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md px-4 py-2 mb-3 flex items-center justify-center gap-2 text-sm">
                   <CheckCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   <span>
@@ -1532,11 +1558,11 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         <Checkbox
                           checked={selectAll}
                           onCheckedChange={handleSelectAll}
-                          aria-label="Seleccionar todas"
+                          aria-label={historicalView ? 'Seleccionar página visible' : 'Seleccionar todas'}
                         />
                       </TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('publicId')}
                         onClick={() => handleSort('publicId')}
                       >
                         <div className="flex items-center">
@@ -1545,7 +1571,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         </div>
                       </TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('fullName')}
                         onClick={() => handleSort('fullName')}
                       >
                         <div className="flex items-center">
@@ -1554,7 +1580,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         </div>
                       </TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('rut')}
                         onClick={() => handleSort('rut')}
                       >
                         <div className="flex items-center">
@@ -1563,7 +1589,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         </div>
                       </TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('email')}
                         onClick={() => handleSort('email')}
                       >
                         <div className="flex items-center">
@@ -1572,7 +1598,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         </div>
                       </TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('status')}
                         onClick={() => handleSort('status')}
                       >
                         <div className="flex items-center">
@@ -1583,7 +1609,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                       <TableHead>Tipo Seguro</TableHead>
                       <TableHead>Mandato</TableHead>
                       <TableHead 
-                        className="text-right cursor-pointer hover:bg-muted/50 select-none"
+                        className={`text-right ${getSortHeaderClass('estimatedAmountCLP')}`}
                         onClick={() => handleSort('estimatedAmountCLP')}
                       >
                         <div className="flex items-center justify-end">
@@ -1595,7 +1621,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                       <TableHead className="text-right">Valor Nueva Prima</TableHead>
                       <TableHead className="text-center">Pago</TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('institutionId')}
                         onClick={() => handleSort('institutionId')}
                       >
                         <div className="flex items-center">
@@ -1608,11 +1634,11 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                       <TableHead>Origen</TableHead>
                       <TableHead>Gestor</TableHead>
                       <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
+                        className={getSortHeaderClass('createdAt')}
                         onClick={() => handleSort('createdAt')}
                       >
                         <div className="flex items-center">
-                          Creación
+                          {historicalView ? 'Último movimiento' : 'Creación'}
                           <SortIcon field="createdAt" />
                         </div>
                       </TableHead>
@@ -1693,15 +1719,19 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                             const displayStatus = getDisplayStatus(refund)
                             return (
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <Badge className={getStatusColors(displayStatus)}>
-                                  {statusLabels[displayStatus] || displayStatus}
-                                </Badge>
-                                {historicalStatusMode && localFilters.status && refund.status !== localFilters.status && (
-                                  <span title={`Estado actual: ${statusLabels[refund.status]}`}>
+                                {displayStatus ? (
+                                  <Badge className={getStatusColors(displayStatus)}>
+                                    {statusLabels[displayStatus] || displayStatus}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline">Estado histórico no determinado</Badge>
+                                )}
+                                {historicalView && refund.statusChangedSinceDate && (
+                                  <span title={`Estado actual: ${statusLabels[refund.currentStatus || refund.status]}`}>
                                     <ArrowRightLeft className="h-3.5 w-3.5 text-muted-foreground" />
                                   </span>
                                 )}
-                                <OverdueRowIndicator refund={refund} />
+                                {!historicalView && <OverdueRowIndicator refund={refund} />}
                               </div>
                             )
                           })()}
@@ -1927,10 +1957,13 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                           )}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {refund.createdAt ? new Date(refund.createdAt).toLocaleString('es-CL', {
-                            dateStyle: 'short',
-                            timeStyle: 'short'
-                          }) : 'N/A'}
+                          {(() => {
+                            const date = historicalView ? refund.statusAtDateAt : refund.createdAt
+                            return date ? new Date(date).toLocaleString('es-CL', {
+                              dateStyle: 'short',
+                              timeStyle: 'short'
+                            }) : 'N/A'
+                          })()}
                         </TableCell>
                         {isCallCenter && (
                           <TableCell className="text-sm">
@@ -2012,11 +2045,17 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                           const displayStatus = getDisplayStatus(refund)
                           return (
                             <div className="flex items-center gap-1.5">
-                              <Badge className={getStatusColors(displayStatus)}>
-                                {statusLabels[displayStatus] || displayStatus}
-                              </Badge>
-                              {historicalStatusMode && localFilters.status && refund.status !== localFilters.status && (
-                                <ArrowRightLeft className="h-3 w-3 text-muted-foreground" />
+                              {displayStatus ? (
+                                <Badge className={getStatusColors(displayStatus)}>
+                                  {statusLabels[displayStatus] || displayStatus}
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline">Estado histórico no determinado</Badge>
+                              )}
+                              {historicalView && refund.statusChangedSinceDate && (
+                                <span title={`Estado actual: ${statusLabels[refund.currentStatus || refund.status]}`}>
+                                  <ArrowRightLeft className="h-3 w-3 text-muted-foreground" />
+                                </span>
                               )}
                             </div>
                           )
@@ -2229,8 +2268,10 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                         )
                       },
                       {
-                        label: 'Fecha',
-                        value: new Date(refund.createdAt).toLocaleDateString('es-CL')
+                        label: historicalView ? 'Último movimiento' : 'Fecha',
+                        value: (historicalView ? refund.statusAtDateAt : refund.createdAt)
+                          ? new Date((historicalView ? refund.statusAtDateAt : refund.createdAt)!).toLocaleDateString('es-CL')
+                          : 'N/A'
                       }
                     ]}
                   />
