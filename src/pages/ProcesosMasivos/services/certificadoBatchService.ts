@@ -190,6 +190,17 @@ export function buildExampleCsv(): string {
 // Helpers
 // ──────────────────────────────────────────────────────
 
+export function resolveCertificateSex(refund: RefundRequest, fromCsv: string): 'M' | 'F' | '' {
+  const normalize = (value: unknown): 'M' | 'F' | '' => {
+    if (typeof value !== 'string') return ''
+    const sex = value.trim().toUpperCase()
+    if (sex === 'M' || sex === 'VAR' || sex === 'MASCULINO') return 'M'
+    if (sex === 'F' || sex === 'MUJ' || sex === 'FEMENINO') return 'F'
+    return ''
+  }
+  return normalize(refund.sexo) || normalize(refund.calculationSnapshot?.sexo) || normalize(fromCsv)
+}
+
 // Robust dd/mm/yyyy formatter accepting ISO (YYYY-MM-DD) or dd/mm/yyyy input.
 function normalizeDate(input: string | undefined): string {
   if (!input) return ''
@@ -391,6 +402,14 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
   if (!nroOperacion) {
     return { ...enriched, status: 'skipped', reason: 'Número de operación no disponible en la solicitud ni en el CSV' }
   }
+  const sexoNorm = resolveCertificateSex(refund, row.sexo)
+  if (!sexoNorm) {
+    return {
+      ...enriched,
+      status: 'skipped',
+      reason: 'Esta solicitud requiere el dato sexo para generar el certificado. Regístralo en la solicitud o informa M o F en la columna sexo del CSV.',
+    }
+  }
 
   // 3. Minimum status check
   if (!ALLOWED_STATUSES.includes(refund.status)) {
@@ -514,10 +533,6 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
 
   // 10. Build formData for the PDF generator
   const fallbackDates = getCoverageDatesFromSubmitted(refund)
-  const sexoNorm =
-    row.sexo.toUpperCase() === 'M' || row.sexo.toUpperCase() === 'F'
-      ? (row.sexo.toUpperCase() as 'M' | 'F')
-      : ''
   const autorizaNorm = row.autorizaEmail.toUpperCase() === 'NO' ? 'NO' : 'SI'
 
   const formData: BancoChileCertificateData = {

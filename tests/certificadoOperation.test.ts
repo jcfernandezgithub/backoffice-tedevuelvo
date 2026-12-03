@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import { refundAdminApi } from '../src/services/refundAdminApi'
-import { buildExampleCsv, parseCsv, processSingleRow, buildSummaryCsv } from '../src/pages/ProcesosMasivos/services/certificadoBatchService'
+import { buildExampleCsv, parseCsv, processSingleRow, buildSummaryCsv, resolveCertificateSex } from '../src/pages/ProcesosMasivos/services/certificadoBatchService'
 import type { RefundRequest } from '../src/types/refund'
 import * as cesantiaPdf from '../src/pages/Refunds/components/pdfGenerators/cesantiaPdfGenerator'
 
@@ -111,4 +111,48 @@ test('genera y sube el certificado con el número de operación recuperado de la
   expect(refund.calculationSnapshot.nroCredito).toBe('001234567')
   expect(upload).toHaveBeenCalledTimes(1)
   expect(buildSummaryCsv([result])).toContain(',001234567,')
+})
+
+test('usa el sexo guardado antes del CSV', () => {
+  const refund = { sexo: 'F', calculationSnapshot: { sexo: 'M' } } as RefundRequest
+  expect(resolveCertificateSex(refund, 'M')).toBe('F')
+})
+
+test('recupera el sexo del snapshot cuando no está en los datos personales', () => {
+  expect(resolveCertificateSex({ calculationSnapshot: { sexo: 'MUJ' } } as RefundRequest, '')).toBe('F')
+  expect(resolveCertificateSex({ sexo: 'VAR' } as RefundRequest, '')).toBe('M')
+})
+
+test('acepta M o F del CSV solo si no hay un sexo válido guardado', () => {
+  expect(resolveCertificateSex({} as RefundRequest, ' f ')).toBe('F')
+  expect(resolveCertificateSex({ sexo: 'desconocido' } as RefundRequest, 'M')).toBe('M')
+  expect(resolveCertificateSex({} as RefundRequest, 'desconocido')).toBe('')
+})
+
+for (const tipoSeguro of ['desgravamen', 'cesantia']) {
+  test(`no asigna folio ni genera ${tipoSeguro} cuando falta sexo en ambas fuentes`, async () => {
+    const get = spyOn(refundAdminApi, 'getById').mockResolvedValue({
+      status: 'submitted', hasSignedPdf: true,
+      calculationSnapshot: { nroCredito: 'OP-1', tipoSeguro, confirmedRemainingInstallments: 12 },
+    } as RefundRequest)
+    const folio = spyOn(refundAdminApi, 'assignFolio')
+    const pdf = spyOn(cesantiaPdf, 'buildCesantiaPdf')
+    const upload = spyOn(globalThis, 'fetch')
+    spies.push(get, folio, pdf, upload)
+    const result = await processSingleRow({ ...rowWithoutOperation(), sexo: '' })
+    expect(result.status).toBe('skipped')
+    expect(result.pdfBlob).toBeUndefined()
+    expect(result.publicId).toBe('abc-1234-5678')
+    expect(folio).not.toHaveBeenCalled()
+    expect(pdf).not.toHaveBeenCalled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+}
+
+test('la solicitud con sexo guardado y CSV sin sexo continúa con las demás validaciones', async () => {
+  spies.push(spyOn(refundAdminApi, 'getById').mockResolvedValue({
+    status: 'submitted', sexo: 'F', calculationSnapshot: { nroCredito: 'OP-1' },
+  } as RefundRequest))
+  const result = await processSingleRow({ ...rowWithoutOperation(), sexo: '' })
+  expect(result.reason).toBe('Mandato no firmado')
 })

@@ -187,6 +187,7 @@ export default function CertificadosCoberturaWizard() {
                 <li>Si <code>fechaInicioCobertura</code>/<code>fechaFinCobertura</code> vienen vacíos, se calculan desde la transición a "Ingresada" + cuotas pendientes.</li>
                 <li>Si <code>saldoInsoluto</code> viene vacío, se toma del snapshot.</li>
                 <li>Puedes omitir la columna <code>nroOperacion</code> o dejarla vacía; si tampoco hay número de operación en la solicitud, esa fila se omite.</li>
+                <li>Se usa el <strong>sexo guardado en la solicitud</strong>. Si no está informado, puedes incluir <strong>M o F</strong> en la columna <code>sexo</code>; si falta en ambas fuentes, la solicitud se omite y se indica el dato pendiente en el resultado.</li>
               </ul>
             </div>
           </div>
