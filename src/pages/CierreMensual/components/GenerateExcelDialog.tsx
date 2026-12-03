@@ -17,11 +17,10 @@ import { toast } from '@/hooks/use-toast'
 import { exportXLSX } from '@/services/reportesService'
 import { authService } from '@/services/authService'
 import { derivePremiumsFromSnapshot } from '@/lib/snapshotPremiums'
-import { computeCesantiaTdvDetail } from '@/lib/insuranceBreakdownUtils'
 import { refundAdminApi } from '@/services/refundAdminApi'
 import { getUfValue, formatUf } from '@/services/ufService'
 import { getPlanByAmount } from './pdfGenerators/pol353Config'
-import { getInstitutionDisplayName } from '@/lib/institutionHomologation'
+import { buildCesantiaRow } from '../lib/cesantiaRow'
 
 interface RefundExcelData {
   policyNumber: string
@@ -52,14 +51,6 @@ const EMPTY_REFUND_DATA: RefundExcelData = {
 }
 
 const DIALOG_PAGE_SIZE = 20
-
-// Constantes del formato de altas Cesantía (Southbridge)
-const CESANTIA_POLIZA_MAESTRA = '20123902'
-const CESANTIA_PRODUCTO_SBINS = 'Desempleo'
-const CESANTIA_ESTADO = 'Vigente'
-const IVA_FACTOR = 1.19
-const COMISION_INTERMEDIACION = 0.1
-const COMISION_RECAUDACION = 0.2
 
 function getInsuranceType(snapshot: any): string {
   const raw = (snapshot?.insuranceToEvaluate || snapshot?.tipoSeguro || '').toString().toLowerCase()
@@ -371,42 +362,12 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
       const saldoInsoluto = calculation.averageInsuredBalance || calculation.remainingBalance || 0
 
       if (!isDesgravamen) {
-        const detail = computeCesantiaTdvDetail(calculation)
-        const primaBruta = detail?.primaBruta || 0
-        const primaNeta = primaBruta / IVA_FACTOR
-        const primaNetaUF = ufDelDia > 0 ? primaNeta / ufDelDia : 0
-        const round2 = (n: number) => Math.round(n * 100) / 100
-
-        return {
-          ID: refund.publicId,
-          'Producto_SBINS*': CESANTIA_PRODUCTO_SBINS,
-          'Fecha_Inicio_Vigencia*': vigenciaDesde,
-          'Fecha_Termino_Vigencia*': vigenciaHasta,
-          Estado: CESANTIA_ESTADO,
-          'Poliza*': CESANTIA_POLIZA_MAESTRA,
-          'Certificado*': folioByRefundId[refund.id] || '',
-          'Nombre_Asegurado*': refund.fullName,
-          'Rut_Asegurado*': rutNumber,
-          'DV_Asegurado*': rutDV,
-          'Fecha de nacimiento': fechaNacimiento,
-          'Telefono_Asegurado*': refund.phone || '',
-          'Mail_Asegurado*': refund.email || '',
-          'Dirección_Asegurado*': data?.direccion || '',
-          'Comuna_Asegurado*': data?.comuna || '',
-          'Región_Asegurado*': data?.region || '',
-          'SALDO INSOLUTO*': detail?.saldoInsoluto || saldoInsoluto,
-          'PLAZO*': detail?.remainingInstallments || cuotaRestantes,
-          'Valor Cuota*': data?.valorCuota ? Number(String(data.valorCuota).replace(/\./g, '').replace(',', '.')) : '',
-          'Tasa* credito': '',
-          'Prima bruta CLP*': primaBruta,
-          'Prima neta CLP*': Math.round(primaNeta),
-          'Prima Neta UF (Uf del día de venta)': round2(primaNetaUF),
-          'Comisión neta Intermediacion (UF)': round2(primaNetaUF * COMISION_INTERMEDIACION),
-          'Comisión neta recaudación (UF)': round2(primaNetaUF * COMISION_RECAUDACION),
-          Tasa: detail ? `${(detail.tasaMensual * 100).toFixed(3)}%` : '',
-          'Institución bancaria': getInstitutionDisplayName(refund.institutionId),
-          'Número de crédito': data?.creditCode || '',
-        }
+        return buildCesantiaRow({
+          refund,
+          form: data,
+          folio: folioByRefundId[refund.id] || '',
+          ufDelDia,
+        })
       }
 
       let primaSeguro = 0
