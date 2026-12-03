@@ -284,6 +284,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     queryKey: ['refunds-historical-v1', historicalFilters],
     queryFn: ({ signal }) => refundAdminApi.searchHistorical(historicalFilters!, signal),
     retry: false,
+    refetchOnWindowFocus: false,
     staleTime: 30 * 1000,
     enabled: historicalStatusMode && HISTORICAL_SEARCH_ENABLED && historicalFilters !== null,
   })
