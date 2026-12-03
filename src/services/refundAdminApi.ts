@@ -16,7 +16,6 @@ import {
 
 const API_BASE_URL = 'https://tedevuelvo-app-be.onrender.com/api/v1'
 const HISTORICAL_REQUEST_TIMEOUT_MS = 25_000
-export const HISTORICAL_SEARCH_ENABLED = import.meta.env.VITE_ENABLE_HISTORICAL_SEARCH === 'true'
 
 // Normalizar el status del servicio a nuestro formato interno
 function normalizeStatus(status: string): string {

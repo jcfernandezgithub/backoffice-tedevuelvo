@@ -108,3 +108,11 @@ export function historicalSearchErrorMessage(error: unknown): string {
   }
   return message || 'No se pudo cargar la búsqueda histórica.'
 }
+
+export type CierreListQueryMode = 'historical' | 'search' | 'list' | 'none'
+
+/** Con Estado en fecha activo solo existe el servicio histórico; nunca el normal. */
+export function listQueryMode(historicalMode: boolean, useSearchEndpoint: boolean, historicalFiltersValid: boolean): CierreListQueryMode {
+  if (historicalMode) return historicalFiltersValid ? 'historical' : 'none'
+  return useSearchEndpoint ? 'search' : 'list'
+}

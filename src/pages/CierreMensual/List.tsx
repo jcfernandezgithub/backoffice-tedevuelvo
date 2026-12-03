@@ -1,8 +1,8 @@
+import { listQueryMode } from '@/lib/historicalRefundSearch'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  HISTORICAL_SEARCH_ENABLED,
   HistoricalSearchParams,
   refundAdminApi,
   SearchParams,
@@ -215,7 +215,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     queryFn: ({ signal }) => refundAdminApi.list(filters, signal),
     retry: false,
     staleTime: 30 * 1000,
-    enabled: !useSearchEndpoint && !historicalStatusMode,
+    enabled: listQueryMode(historicalStatusMode, useSearchEndpoint, false) === 'list',
   })
 
   // La búsqueda normal conserva el flujo existente, incluido el multiestado.
@@ -272,7 +272,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     },
     retry: false,
     staleTime: 30 * 1000,
-    enabled: useSearchEndpoint && !historicalStatusMode,
+    enabled: listQueryMode(historicalStatusMode, useSearchEndpoint, false) === 'search',
   })
 
   const {
@@ -286,7 +286,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 30 * 1000,
-    enabled: historicalStatusMode && HISTORICAL_SEARCH_ENABLED && historicalFilters !== null,
+    enabled: listQueryMode(historicalStatusMode, useSearchEndpoint, historicalFilters !== null) === 'historical',
   })
 
   // Los totales y estados históricos pertenecen exclusivamente al servidor.
@@ -370,11 +370,6 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       if (localFilters.from > localFilters.to) {
         setHistoricalFilters(null)
         setHistoricalValidationMessage('La fecha Desde no puede ser posterior a Hasta.')
-        return
-      }
-      if (!HISTORICAL_SEARCH_ENABLED) {
-        setHistoricalFilters(null)
-        setHistoricalValidationMessage('La búsqueda histórica estará disponible cuando el servicio desplegado sea verificado.')
         return
       }
     }
