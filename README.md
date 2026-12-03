@@ -4,12 +4,32 @@
 
 ## Changelog
 
-### Versión 4.5.8 - 2026-11-25
+### Versión 4.5.8 - 2026-12-03
 
 #### Visor de contraseña en el login
 - El campo **Contraseña** del login incorpora un **ojito** a la derecha que permite ver la contraseña escrita y volver a ocultarla con el mismo botón.
 - El botón alterna el campo entre texto y contraseña, informa su estado a lectores de pantalla (**Mostrar contraseña** / **Ocultar contraseña**) y es alcanzable con el teclado.
 - No altera la validación ni el envío del formulario: la contraseña se envía exactamente igual que antes.
+
+#### Archivo de altas CIA Cesantía (Cierre Mensual)
+- Se agregaron las columnas **Institución bancaria** y **Número de crédito**, ubicadas en las columnas **N** y **O** (después del email y antes de la dirección del asegurado), sin quitar columnas existentes.
+
+#### Pagos masivos validados contra la nómina del banco
+- Al marcar solicitudes como **Pagada** desde el archivo carga_tdv, se valida por defecto contra la **nómina del banco en PDF**, cruzando por RUT y monto exacto.
+- Solo los registros cuya referencia dice **Pagado** pueden cambiar de estado; rechazos, faltantes y montos que no coinciden quedan bloqueados con su motivo. Omitir la validación requiere confirmación.
+- Los rechazados por el banco aparecen en la caluga **Con problema**, con acceso directo a **Correos de datos bancarios** con esas solicitudes precargadas para volver a pedir los datos.
+- Esta validación ocurre en el navegador; el servidor aún no la exige.
+
+#### Estado en fecha con búsqueda histórica del servidor
+- En **Cierre Mensual** y **Solicitudes**, con «Estado en fecha» activo, cada página se consulta al servicio histórico del servidor (20 por página), en lugar de descargar todo el período.
+- Se muestra el estado que tenía cada solicitud al cierre de la fecha Hasta (hora de Chile) y la fecha del último movimiento.
+- Desde y Hasta son obligatorios; ante un error se muestra el motivo con opción de reintentar, sin volver al método antiguo.
+- En este modo la exportación queda pendiente de habilitación y la selección se limita a la página visible.
+
+#### Certificados de Cobertura masivos
+- El CSV solo exige la columna **publicId**; el resto de columnas son opcionales.
+- El **número de operación** es opcional en el CSV: si no viene, se toma de la solicitud; si falta en ambos, la fila se omite con su motivo.
+- El **sexo** se toma de la solicitud cuando está guardado; si falta, se puede informar M o F en el CSV, y si no existe en ninguna parte se avisa que la solicitud requiere ese dato.
 
 #### Versión visible
 - Se actualizó la versión visible del login a **4.5.8**, sin modificar solicitudes, pagos ni reglas de negocio.
