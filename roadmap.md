@@ -94,3 +94,6 @@
 - [x] Probar reglas y verificar la pantalla con respuestas simuladas; distinguir cambio de estado de finalización bancaria.
 - [x] Renombrar la pestaña y mostrar cliente, RUT y entidad bancaria en revisión y resultados.
 - [ ] Verificar envío bancario real: requiere sesión administrativa y solicitudes autorizadas; no se realizaron envíos reales.
+## Validación de pagos con nómina del banco
+- [x] Validar carga_tdv contra nómina PDF (RUT + monto, referencia «Pagado»), predefinida y con opción de continuar sin nómina.
+- [ ] Probar con sesión real en Procesos masivos → Pagos.
