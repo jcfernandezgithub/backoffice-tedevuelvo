@@ -1,3 +1,9 @@
+# Cierre Mensual · búsqueda histórica paginada
+- [x] Integrar search-historical con una consulta por página, filtros en servidor, estado al corte, timeout y cancelación, sin reconstrucción ni filtrado local.
+- [x] Limitar selección a la página visible y bloquear exportaciones históricas completas sin generar archivos parciales.
+- [x] Aprobar 13 pruebas de contrato/red y flujo simulado en computador/teléfono: páginas, filtros, errores, carrera de respuestas, estado desconocido y modo normal.
+- [ ] Activar y verificar en producción con sesión autorizada: endpoint desplegado y historical.version=refund-status-history-v1; actualmente responde 404. La integración permanece desactivada por configuración.
+
 # Envío de Datos al Banco desde CSV
 ## Orden de columnas · Altas de Cia Cesantía
 - [x] Mover «Institución bancaria» y «Número de crédito» a las columnas N y O, después del mail y antes de la dirección del asegurado, sin quitar campos; cuatro pruebas de orden aprobadas.

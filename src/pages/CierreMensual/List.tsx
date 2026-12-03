@@ -1,8 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { refundAdminApi, SearchParams } from '@/services/refundAdminApi'
-import { authService } from '@/services/authService'
+import {
+  HISTORICAL_SEARCH_ENABLED,
+  HistoricalSearchParams,
+  refundAdminApi,
+  SearchParams,
+} from '@/services/refundAdminApi'
+import { historicalSearchErrorMessage } from '@/lib/historicalRefundSearch'
 import { policyMinimumValueService } from '@/services/policyMinimumValueService'
 import { alianzasService } from '@/services/alianzasService'
 import { allianceUsersClient } from '@/pages/Alianzas/services/allianceUsersClient'
@@ -67,51 +72,6 @@ const toLocalDateString = (date: Date): string => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-// Obtener el estado que tenía una solicitud en una fecha específica
-const getStatusAtDate = (refund: any, dateStr: string): RefundStatus | null => {
-  if (!refund.statusHistory || !Array.isArray(refund.statusHistory) || refund.statusHistory.length === 0) {
-    return refund.status // fallback al estado actual
-  }
-
-  // Convertir la fecha límite al final del día
-  const limitDate = new Date(dateStr + 'T23:59:59.999Z')
-
-  // Filtrar entradas hasta la fecha indicada y tomar la última
-  const entriesBeforeDate = refund.statusHistory
-    .filter((entry: any) => new Date(entry.at) <= limitDate)
-    .sort((a: any, b: any) => new Date(a.at).getTime() - new Date(b.at).getTime())
-
-  if (entriesBeforeDate.length === 0) return null // no existía aún
-
-  const lastEntry = entriesBeforeDate[entriesBeforeDate.length - 1]
-  return (lastEntry.to?.toLowerCase() || refund.status) as RefundStatus
-}
-
-// Verificar si una solicitud TRANSITÓ a un estado dado durante un rango de fechas
-// Busca en el statusHistory si existe una transición AL estado objetivo
-// cuyo timestamp (entry.at) cae dentro de [fromStr, toStr]
-// NO requiere que el estado actual coincida — captura toda solicitud que pasó por ese estado en el período
-// Usa comparación de strings ISO (split('T')[0]) para evitar problemas de timezone
-const wasInStatusDuringRange = (refund: any, targetStatus: RefundStatus, fromStr: string, toStr: string): boolean => {
-  if (!refund.statusHistory || !Array.isArray(refund.statusHistory) || refund.statusHistory.length === 0) {
-    return false
-  }
-
-  return refund.statusHistory.some((entry: any) => {
-    const entryStatus = (entry.to?.toLowerCase() || '') as string
-    if (entryStatus !== targetStatus) return false
-
-    const fromStatus = entry.from?.toLowerCase() || ''
-    if (fromStatus === entryStatus) return false
-
-    if (!entry.at) return false
-    const transDate = entry.at.split('T')[0]
-    if (fromStr && transDate < fromStr) return false
-    if (toStr && transDate > toStr) return false
-    return true
-  })
 }
 
 const getStatusColors = (status: RefundStatus): string => {
@@ -204,11 +164,6 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
   // búsqueda normal por rango de fechas).
   const initialHistorical = searchParams.get('historical') === 'true'
   const [historicalStatusMode, setHistoricalStatusMode] = useState(initialHistorical)
-  // Cuando viene desde una caluga de Operación, restringir el resultado a las
-  // solicitudes que ACTUALMENTE están en ese estado Y entraron a él dentro del rango.
-  // Esto alinea el conteo del listado con el de la caluga (evita contar transiciones
-  // de solicitudes que ya avanzaron a otro estado).
-  const currentStatusOnly = searchParams.get('currentStatusOnly') === 'true'
   const [sortField, setSortField] = useState<string>('createdAt')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   
@@ -227,6 +182,8 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     page: 1,
     limit: 20,
   })
+  const [historicalFilters, setHistoricalFilters] = useState<HistoricalSearchParams | null>(null)
+  const [historicalValidationMessage, setHistoricalValidationMessage] = useState<string | null>(null)
   const [useSearchEndpoint, setUseSearchEndpoint] = useState(false)
   const [activeOverdueFilter, setActiveOverdueFilter] = useState<string | null>(null)
 
@@ -252,24 +209,19 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
 
   const minRefundValue = minRefundConfig?.minimumValue ?? null
 
-  // En modo histórico también usamos el endpoint de búsqueda por updatedAt
-  // (mismos filtros, misma respuesta que /search pero filtrando por updatedAt)
-
   // Query para listado inicial (listV2)
   const { data: listData, isLoading: isListLoading, error: listError, refetch: refetchList } = useQuery({
     queryKey: ['refunds-list', filters],
-    queryFn: () => refundAdminApi.list(filters),
+    queryFn: ({ signal }) => refundAdminApi.list(filters, signal),
     retry: false,
     staleTime: 30 * 1000,
     enabled: !useSearchEndpoint && !historicalStatusMode,
   })
-  
-  // Query para búsqueda (search endpoint)
+
+  // La búsqueda normal conserva el flujo existente, incluido el multiestado.
   const { data: searchData, isLoading: isSearchLoading, error: searchError, refetch: refetchSearch } = useQuery({
     queryKey: ['refunds-search', searchFilters],
-    queryFn: async () => {
-      // Multi-status: el backend no acepta listas de estados. Disparamos una búsqueda
-      // por cada estado (paginando todas sus páginas) y mergeamos los resultados.
+    queryFn: async ({ signal }) => {
       const statusList = (searchFilters as any)._statusList as string[] | undefined
       if (statusList && statusList.length > 1) {
         const baseFilters = { ...searchFilters } as any
@@ -277,7 +229,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
         delete baseFilters.status
 
         const fetchAllForStatus = async (st: string) => {
-          const first = await refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page: 1, limit: 100 })
+          const first = await refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page: 1, limit: 100 }, signal)
           if (first.total <= 100) return first.items
           const totalPages = Math.ceil(first.total / 100)
           const rest = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
@@ -286,7 +238,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
           for (let i = 0; i < rest.length; i += BATCH) {
             const batch = rest.slice(i, i + BATCH)
             const results = await Promise.all(
-              batch.map(page => refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page, limit: 100 }))
+              batch.map(page => refundAdminApi.searchByUpdatedAt({ ...baseFilters, status: st, page, limit: 100 }, signal))
             )
             results.forEach(r => { items = items.concat(r.items) })
           }
@@ -316,55 +268,31 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
         }
       }
 
-      // En modo histórico, paginar para obtener todos los resultados (max 100 por página)
-      if (searchFilters.limit === 100 && historicalStatusMode) {
-        // Primera petición para obtener el total
-        const firstPage = await refundAdminApi.searchByUpdatedAt({ ...searchFilters, page: 1, limit: 100 })
-        if (firstPage.total <= 100) return firstPage
-        
-        // Calcular páginas restantes y obtener en paralelo (lotes de 5)
-        const totalPages = Math.ceil(firstPage.total / 100)
-        const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
-        let allItems = [...firstPage.items]
-        
-        const BATCH_SIZE = 5
-        for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
-          const batch = remainingPages.slice(i, i + BATCH_SIZE)
-          const results = await Promise.all(
-            batch.map(page => refundAdminApi.searchByUpdatedAt({ ...searchFilters, page, limit: 100 }))
-          )
-          results.forEach(r => allItems = allItems.concat(r.items))
-        }
-        
-        return { ...firstPage, items: allItems, total: firstPage.total, page: 1, pageSize: allItems.length, totalPages: 1, hasNext: false, hasPrev: false }
-      }
-      return refundAdminApi.searchByUpdatedAt(searchFilters)
+      return refundAdminApi.searchByUpdatedAt(searchFilters, signal)
     },
     retry: false,
     staleTime: 30 * 1000,
-    enabled: useSearchEndpoint || historicalStatusMode,
+    enabled: useSearchEndpoint && !historicalStatusMode,
   })
 
-  const historicalData = useMemo(() => {
-    // Omitir solicitudes canceladas del cálculo Call Center
-    const items = searchData?.items ?? []
-    const filtered = items.filter((r: any) => r.status?.toLowerCase() !== 'canceled')
-    return {
-      total: filtered.length,
-      page: 1,
-      pageSize: filtered.length,
-      totalPages: 1,
-      hasNext: false,
-      hasPrev: false,
-      items: filtered,
-    }
-  }, [searchData])
-  
-  // Unificar datos según el endpoint/modo usado
+  const {
+    data: historicalData,
+    isLoading: isHistoricalLoading,
+    error: historicalError,
+    refetch: refetchHistorical,
+  } = useQuery({
+    queryKey: ['refunds-historical-v1', historicalFilters],
+    queryFn: ({ signal }) => refundAdminApi.searchHistorical(historicalFilters!, signal),
+    retry: false,
+    staleTime: 30 * 1000,
+    enabled: historicalStatusMode && HISTORICAL_SEARCH_ENABLED && historicalFilters !== null,
+  })
+
+  // Los totales y estados históricos pertenecen exclusivamente al servidor.
   const data = historicalStatusMode ? historicalData : (useSearchEndpoint ? searchData : listData)
-  const isLoading = historicalStatusMode ? isSearchLoading : (useSearchEndpoint ? isSearchLoading : isListLoading)
-  const error = historicalStatusMode ? searchError : (useSearchEndpoint ? searchError : listError)
-  const refetch = historicalStatusMode ? refetchSearch : (useSearchEndpoint ? refetchSearch : refetchList)
+  const isLoading = historicalStatusMode ? isHistoricalLoading : (useSearchEndpoint ? isSearchLoading : isListLoading)
+  const error = historicalStatusMode ? historicalError : (useSearchEndpoint ? searchError : listError)
+  const refetch = historicalStatusMode ? refetchHistorical : (useSearchEndpoint ? refetchSearch : refetchList)
 
   // Fetch partners para mostrar nombres de alianzas
   const { data: partnersData } = useQuery({
@@ -431,6 +359,25 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
 
   // Ejecuta la búsqueda con los filtros locales actuales usando el endpoint search
   const handleSearch = async () => {
+    setHistoricalValidationMessage(null)
+    if (historicalStatusMode) {
+      if (!localFilters.from || !localFilters.to) {
+        setHistoricalFilters(null)
+        setHistoricalValidationMessage('Para usar Estado en fecha debes completar Desde y Hasta.')
+        return
+      }
+      if (localFilters.from > localFilters.to) {
+        setHistoricalFilters(null)
+        setHistoricalValidationMessage('La fecha Desde no puede ser posterior a Hasta.')
+        return
+      }
+      if (!HISTORICAL_SEARCH_ENABLED) {
+        setHistoricalFilters(null)
+        setHistoricalValidationMessage('La búsqueda histórica estará disponible cuando el servicio desplegado sea verificado.')
+        return
+      }
+    }
+
     // Determinar valor de signatureStatus para el servidor
     let signatureStatusValue: 'signed' | null | undefined = undefined
     if (mandateFilter === 'signed') {
@@ -480,32 +427,21 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       }
     }
 
+    const selectedStatus = localFilters.status ? String(localFilters.status) : undefined
+    const isMultiStatus = !!selectedStatus?.includes(',')
     const newSearchFilters: SearchParams = {
       q: localFilters.search || undefined,
-      // En modo histórico, NO enviamos el status al servidor para traer todas las solicitudes
-      // y filtrar localmente por el estado que tenían en la fecha seleccionada
-      // Si el status contiene múltiples valores separados por coma (ej: desde las calugas
-      // de Operación "En Proceso Operativo"), el backend no acepta listas — omitimos el
-      // filtro server-side y disparamos N búsquedas en paralelo (una por estado) desde
-      // el queryFn (ver `_statusList`).
       status: historicalStatusMode
-        ? undefined
-        : (localFilters.status && !String(localFilters.status).includes(',')
-            ? localFilters.status
-            : undefined),
-      // Marcador consumido por el queryFn para gatillar el modo multi-status.
-      ...(localFilters.status && String(localFilters.status).includes(',')
-        ? { _statusList: String(localFilters.status).split(',').map(s => s.trim()).filter(Boolean) } as any
+        ? selectedStatus
+        : (selectedStatus && !isMultiStatus ? selectedStatus : undefined),
+      ...(!historicalStatusMode && isMultiStatus
+        ? { _statusList: selectedStatus!.split(',').map(s => s.trim()).filter(Boolean) } as any
         : {}),
-      sort: 'recent', // Por defecto más recientes
-      // En modo histórico usamos searchByUpdatedAt: from/to filtran por updatedAt en backend.
+      sort: 'recent',
       from: localFilters.from || undefined,
       to: localFilters.to || undefined,
       page: 1,
-      // En modo histórico pedimos más resultados ya que filtraremos localmente
-      limit: historicalStatusMode || (localFilters.status && String(localFilters.status).includes(','))
-        ? 100
-        : (filters.pageSize || 20),
+      limit: !historicalStatusMode && isMultiStatus ? 100 : (filters.pageSize || 20),
       signatureStatus: signatureStatusValue,
       insuranceToEvaluate: insuranceTypeFilter !== 'all' ? insuranceTypeFilter.toUpperCase() : undefined,
       isPartner: isPartnerValue,
@@ -516,12 +452,28 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
         : {}),
     }
 
-    // Invalidar primero: garantiza que cada clic en Buscar ejecute la búsqueda
-    // aunque los filtros sean idénticos a los de la búsqueda anterior (la key
-    // cacheada estaría fresca por staleTime y React Query no re-fetchería).
-    queryClient.invalidateQueries({ queryKey: ['refunds-search'] })
+    if (historicalStatusMode) {
+      setHistoricalFilters({
+        ...newSearchFilters,
+        from: localFilters.from!,
+        to: localFilters.to!,
+        institutionId: institutionFilter !== 'all' ? institutionFilter : undefined,
+        nroPoliza: nroPolizaFilter.trim() || undefined,
+        nroCredito: nroCreditoFilter.trim() || undefined,
+      })
+    } else {
+      setHistoricalFilters(null)
+    }
+
+    // Invalidar primero permite repetir manualmente la misma consulta.
+    queryClient.invalidateQueries({ queryKey: [historicalStatusMode ? 'refunds-historical-v1' : 'refunds-search'] })
     setSearchFilters(newSearchFilters)
     setUseSearchEndpoint(true)
+    setHistoricalPage(1)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
     
     // Guardar filtros locales aplicados (los que no soporta el servidor)
     setAppliedLocalFilters({
@@ -537,7 +489,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     // Actualizar URL params
     const params = new URLSearchParams()
     if (newSearchFilters.q) params.set('q', newSearchFilters.q)
-    if (newSearchFilters.status) params.set('status', newSearchFilters.status)
+    if (selectedStatus) params.set('status', selectedStatus)
     if (newSearchFilters.origin) params.set('origin', newSearchFilters.origin)
     if (newSearchFilters.from) params.set('from', newSearchFilters.from)
     if (newSearchFilters.to) params.set('to', newSearchFilters.to)
@@ -546,25 +498,30 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     if (insuranceTypeFilter !== 'all') params.set('insuranceType', insuranceTypeFilter)
     if (allianceFilter !== 'all') params.set('alliance', allianceFilter)
     if (institutionFilter !== 'all') params.set('institution', institutionFilter)
+    if (nroPolizaFilter.trim()) params.set('nroPoliza', nroPolizaFilter.trim())
+    if (nroCreditoFilter.trim()) params.set('nroCredito', nroCreditoFilter.trim())
+    if (historicalStatusMode) params.set('historical', 'true')
     params.set('page', '1')
     setSearchParams(params)
   }
 
   const handlePageChange = (newPage: number) => {
-    if (historicalStatusMode || activeOverdueFilter) {
-      // En modo histórico, paginación local
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
+
+    if (historicalStatusMode) {
+      setHistoricalFilters(prev => prev ? { ...prev, page: newPage } : prev)
+    } else if (activeOverdueFilter || multiStatusMode) {
       setHistoricalPage(newPage)
       return
-    }
-    
-    if (useSearchEndpoint) {
-      const newSearchFilters = { ...searchFilters, page: newPage }
-      setSearchFilters(newSearchFilters)
+    } else if (useSearchEndpoint) {
+      setSearchFilters(prev => ({ ...prev, page: newPage }))
     } else {
-      const newFilters = { ...filters, page: newPage }
-      setFilters(newFilters)
+      setFilters(prev => ({ ...prev, page: newPage }))
     }
-    
+
     const params = new URLSearchParams(searchParams)
     params.set('page', String(newPage))
     setSearchParams(params)
@@ -590,6 +547,12 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     })
     setFilters(clearedFilters)
     setSearchFilters({ page: 1, limit: 20 })
+    setHistoricalFilters(null)
+    setHistoricalValidationMessage(null)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
     setUseSearchEndpoint(false) // Volver a usar listV2
     setMandateFilter('all')
     setOriginFilter('all')
@@ -614,6 +577,26 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     setSearchParams(new URLSearchParams())
   }
   
+  const handleHistoricalModeChange = (checked: boolean) => {
+    setHistoricalStatusMode(checked)
+    setHistoricalFilters(null)
+    setHistoricalValidationMessage(
+      checked && (!localFilters.from || !localFilters.to)
+        ? 'Para usar Estado en fecha debes completar Desde y Hasta.'
+        : null,
+    )
+    setActiveOverdueFilter(null)
+    setSelectedRefunds(new Set())
+    setSelectAll(false)
+    setAllPagesSelected(false)
+    setAllPagesRefunds([])
+    const params = new URLSearchParams(searchParams)
+    if (checked) params.set('historical', 'true')
+    else params.delete('historical')
+    params.set('page', '1')
+    setSearchParams(params)
+  }
+
   const handleOriginFilterChange = (value: string) => {
     setOriginFilter(value)
   }
@@ -653,8 +636,9 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     }
   }
 
-  // Cargar todas las solicitudes de todas las páginas
+  // Cargar todas las solicitudes de todas las páginas (nunca en modo histórico)
   const handleSelectAllPages = async () => {
+    if (historicalStatusMode) return
     setIsLoadingAllPages(true)
     
     // Cancelar fetch anterior si existe
@@ -664,8 +648,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     allPagesAbortRef.current = new AbortController()
 
     try {
-      // En modo histórico, ya tenemos todos los datos localmente
-      if (historicalStatusMode || activeOverdueFilter) {
+      if (activeOverdueFilter) {
         const allIds = new Set(overdueFilteredItems.map((r: any) => r.id))
         setSelectedRefunds(allIds)
         setAllPagesRefunds(overdueFilteredItems as RefundRequest[])
@@ -765,23 +748,37 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
   }
 
   const handleSort = (field: string) => {
+    if (historicalStatusMode && field !== 'createdAt') return
     const newDirection = sortField === field && sortDirection === 'asc' ? 'desc' : 'asc'
     setSortField(field)
     setSortDirection(newDirection)
 
-    // Para createdAt, además enviamos al backend (recent/old) para ordenar todo el dataset
+    // En histórico, createdAt representa statusAtDateAt y se ordena en servidor.
     if (field === 'createdAt') {
       const apiSort: 'recent' | 'old' = newDirection === 'desc' ? 'recent' : 'old'
-      if (useSearchEndpoint) {
+      if (historicalStatusMode) {
+        setHistoricalFilters(prev => prev ? { ...prev, sort: apiSort, page: 1 } : prev)
+      } else if (useSearchEndpoint) {
         setSearchFilters(prev => ({ ...prev, sort: apiSort, page: 1 }))
       } else {
         const newFilters = { ...filters, sort: apiSort as any, page: 1 }
         setFilters(newFilters)
       }
+      setSelectedRefunds(new Set())
+      setSelectAll(false)
+      setAllPagesSelected(false)
+      setAllPagesRefunds([])
     }
   }
 
+  const getSortHeaderClass = (field: string) => (
+    historicalStatusMode && field !== 'createdAt'
+      ? 'select-none text-muted-foreground'
+      : 'cursor-pointer hover:bg-muted/50 select-none'
+  )
+
   const SortIcon = ({ field }: { field: string }) => {
+    if (historicalStatusMode && field !== 'createdAt') return null
     if (sortField !== field) {
       return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />
     }
@@ -840,7 +837,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       } else {
         toast({
           title: 'Error',
-          description: errorMessage,
+          description: historicalStatusMode ? historicalSearchErrorMessage(error) : errorMessage,
           variant: 'destructive',
         })
       }
@@ -883,6 +880,9 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
   // Aplicar filtros locales que el servidor no soporta (usando valores aplicados al presionar Buscar)
   const locallyFilteredItems = useMemo(() => {
     let result = preSortedItems
+
+    // El backend ya aplicó todos los filtros históricos antes de paginar.
+    if (historicalStatusMode) return result
 
     // Guardrail: si hay estado seleccionado, asegurar match por estado actual
     // (protege inconsistencias del backend en filtros por status)
@@ -932,28 +932,8 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       })
     }
 
-    // durante el rango de fechas [from, to], sin importar su estado actual
-    if (historicalStatusMode && localFilters.status) {
-      const fromDate = localFilters.from || '2000-01-01'
-      const toDate = localFilters.to || toLocalDateString(new Date())
-      
-      // Soportar múltiples estados separados por coma (ej: desde banner Proceso Operativo)
-      const statusList = (localFilters.status as string).split(',').map(s => s.trim()).filter(Boolean)
-      
-      result = result.filter((r: any) => 
-        statusList.some(st => wasInStatusDuringRange(r, st as any, fromDate, toDate))
-      )
-
-      // Restricción adicional: si viene desde una caluga de Operación,
-      // el estado ACTUAL debe ser uno de los seleccionados.
-      if (currentStatusOnly) {
-        const lcStatusList = statusList.map(s => s.toLowerCase())
-        result = result.filter((r: any) => lcStatusList.includes((r.status?.toLowerCase() || '')))
-      }
-    }
-    
     return result
-  }, [preSortedItems, appliedLocalFilters, historicalStatusMode, currentStatusOnly, localFilters.from, localFilters.to, localFilters.status])
+  }, [preSortedItems, appliedLocalFilters, historicalStatusMode, localFilters.status])
   
   // Calcular solicitudes con tiempo excedido
   const { overdueStages, overdueRefundIds } = useOverdueData(locallyFilteredItems)
@@ -975,12 +955,11 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
     setHistoricalPage(1)
   }, [overdueFilteredItems.length])
 
-  // Detectar modo multi-status (status con comas => se pagina localmente)
-  const multiStatusMode = !!(localFilters.status && String(localFilters.status).includes(','))
+  // El multiestado de la búsqueda normal sigue paginando localmente.
+  const multiStatusMode = !historicalStatusMode && !!(localFilters.status && String(localFilters.status).includes(','))
 
-  // En modo histórico/multi-status, paginar localmente; en modo normal, usar datos del servidor
   const paginatedItems = useMemo(() => {
-    if (historicalStatusMode || activeOverdueFilter || multiStatusMode) {
+    if (!historicalStatusMode && (activeOverdueFilter || multiStatusMode)) {
       const start = (historicalPage - 1) * historicalPageSize
       return overdueFilteredItems.slice(start, start + historicalPageSize)
     }
@@ -989,7 +968,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
 
   // Ordenamiento client-side aplicado sobre la página/lista visible
   const sortedPaginatedItems = useMemo(() => {
-    if (!sortField) return paginatedItems
+    if (historicalStatusMode || !sortField) return paginatedItems
     const getValue = (r: any): any => {
       switch (sortField) {
         case 'publicId': return r.publicId || ''
@@ -1011,7 +990,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       if (av > bv) return 1 * dir
       return 0
     })
-  }, [paginatedItems, sortField, sortDirection])
+  }, [paginatedItems, sortField, sortDirection, historicalStatusMode])
 
 
   // IDs para consultar mandatos - solo los items VISIBLES en la página actual
@@ -1048,11 +1027,10 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
   }, [paginatedItems, locallyFilteredItems, mandateFilter])
   const isMandateLoading = false
   
-  // sortedItems para exportar - en modo histórico contiene TODOS los items filtrados (no paginados)
-  const sortedItems = historicalStatusMode ? locallyFilteredItems : locallyFilteredItems
+  const sortedItems = locallyFilteredItems
 
-  // Usar paginación del servidor, pero en modo histórico/overdue/multi-status el total es local
-  const localPaginationMode = historicalStatusMode || activeOverdueFilter || multiStatusMode
+  // En histórico, total y navegación provienen de pagination, nunca de items.length.
+  const localPaginationMode = !historicalStatusMode && (activeOverdueFilter || multiStatusMode)
   const totalFiltered = localPaginationMode ? overdueFilteredItems.length : normalizedData.total
   const totalPages = localPaginationMode
     ? Math.max(1, Math.ceil(overdueFilteredItems.length / historicalPageSize))
@@ -1061,21 +1039,24 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
   const hasPrevPage = localPaginationMode ? historicalPage > 1 : normalizedData.hasPrev
 
   const currentPage = localPaginationMode ? historicalPage : normalizedData.page
-  const startIndex = (currentPage - 1) * (localPaginationMode ? historicalPageSize : normalizedData.pageSize)
 
-  // Helper: obtener el estado a mostrar según el modo (actual o histórico)
-  const getDisplayStatus = useCallback((refund: any): RefundStatus => {
-    if (!historicalStatusMode || !localFilters.to) return refund.status
-    const historical = getStatusAtDate(refund, localFilters.to)
-    return historical || refund.status
-  }, [historicalStatusMode, localFilters.to])
+  // El estado actual permanece intacto; solo cambia la columna de presentación.
+  const getDisplayStatus = useCallback((refund: RefundRequest): RefundStatus | null => {
+    return historicalStatusMode ? (refund.statusAtDate ?? null) : refund.status
+  }, [historicalStatusMode])
 
   return (
     <div className="p-3 md:p-6 space-y-4 md:space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <h1 className="text-2xl md:text-3xl font-bold">{title}</h1>
         <div className="flex flex-wrap gap-2">
-          {!isMobile && (
+          {!isMobile && historicalStatusMode && (
+            <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              <Info className="h-4 w-4 shrink-0" />
+              Exportación del cierre histórico pendiente de habilitación
+            </div>
+          )}
+          {!isMobile && !historicalStatusMode && (
             <>
               <ExportToExcelDialog 
                 refunds={sortedItems as RefundRequest[]} 
@@ -1305,8 +1286,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                 <Switch
                   id="historical-status"
                   checked={historicalStatusMode}
-                  onCheckedChange={setHistoricalStatusMode}
-                  disabled={!localFilters.to}
+                  onCheckedChange={handleHistoricalModeChange}
                 />
                 <label
                   htmlFor="historical-status"
@@ -1320,7 +1300,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
               </div>
               {historicalStatusMode && (
                 <span className="text-xs text-muted-foreground">
-                  Mostrando el estado que tenían las solicitudes en la fecha seleccionada
+                  Movimientos del período y estado al cierre de Hasta
                 </span>
               )}
             </div>
@@ -1374,6 +1354,12 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
         </CardContent>
       </Card>
 
+      {historicalValidationMessage && (
+        <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+          {historicalValidationMessage}
+        </div>
+      )}
+
       {/* Banner modo histórico */}
       {historicalStatusMode && (
         <div className="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-4 py-3 animate-fade-in">
@@ -1385,7 +1371,8 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
               Modo histórico activo
             </p>
             <p className="text-xs text-blue-700 dark:text-blue-400">
-              La columna "Estado" muestra el estado que tenía cada solicitud al {localFilters.to ? new Date(localFilters.to + 'T12:00:00').toLocaleDateString('es-CL') : 'la fecha seleccionada'}. 
+              Solicitudes con movimientos de estado entre {localFilters.from || 'Desde'} y {localFilters.to || 'Hasta'}.
+              Estado mostrado al cierre de {localFilters.to || 'Hasta'}, hora de Chile.
               Si difiere del actual, verás un ícono <ArrowRightLeft className="inline h-3 w-3" />.
             </p>
           </div>
@@ -1393,22 +1380,30 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
             variant="ghost"
             size="sm"
             className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 shrink-0"
-            onClick={() => setHistoricalStatusMode(false)}
+            onClick={() => handleHistoricalModeChange(false)}
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
       )}
 
-      {/* Banner de alertas de tiempo excedido */}
-      <OverdueAlertsBanner
-        refunds={locallyFilteredItems}
-        activeOverdueFilter={activeOverdueFilter}
-        onFilterByOverdue={(stageKey) => {
-          setActiveOverdueFilter(stageKey)
-          setHistoricalPage(1)
-        }}
-      />
+      {historicalStatusMode && (historicalData?.historical.unknownStatusCount ?? 0) > 0 && (
+        <div className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+          {historicalData!.historical.unknownStatusCount} solicitud(es) tienen un estado histórico no determinado.
+        </div>
+      )}
+
+      {/* Banner de alertas de tiempo excedido: requiere historial completo, ausente en esta respuesta */}
+      {!historicalStatusMode && (
+        <OverdueAlertsBanner
+          refunds={locallyFilteredItems}
+          activeOverdueFilter={activeOverdueFilter}
+          onFilterByOverdue={(stageKey) => {
+            setActiveOverdueFilter(stageKey)
+            setHistoricalPage(1)
+          }}
+        />
+      )}
 
       <Card>
         <CardHeader>
@@ -1426,14 +1421,43 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
+          ) : error ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+              <AlertCircle className="h-6 w-6 text-destructive" />
+              <p className="max-w-xl text-sm text-muted-foreground">
+                {historicalStatusMode ? historicalSearchErrorMessage(error) : (error as Error).message}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                Reintentar
+              </Button>
+            </div>
+          ) : historicalStatusMode && !historicalFilters ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Completa el rango de fechas y pulsa Buscar.
+            </div>
+          ) : paginatedItems.length === 0 && historicalStatusMode && totalFiltered > 0 ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Esta página quedó fuera del rango actual. El total recibido es {totalFiltered} solicitudes.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => handlePageChange(1)}>
+                Volver a la primera página
+              </Button>
+            </div>
           ) : paginatedItems.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No se encontraron solicitudes
+              Sin solicitudes
             </div>
           ) : (
             <>
-              {/* Banner de selección multi-página (estilo Gmail) */}
-              {selectAll && totalFiltered > paginatedItems.length && !allPagesSelected && (
+              {historicalStatusMode && selectedRefunds.size > 0 && (
+                <div className="mb-3 rounded-md border bg-muted/30 px-4 py-2 text-center text-sm">
+                  {selectedRefunds.size} solicitud(es) seleccionada(s) de esta página.
+                </div>
+              )}
+
+              {/* Selección multi-página solo para los flujos que conservan exportación completa */}
+              {!historicalStatusMode && selectAll && totalFiltered > paginatedItems.length && !allPagesSelected && (
                 <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md px-4 py-2 mb-3 flex items-center justify-center gap-2 text-sm">
                   <CheckCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   <span>
@@ -1478,49 +1502,34 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                         <Checkbox
                           checked={selectAll}
                           onCheckedChange={handleSelectAll}
-                          aria-label="Seleccionar todas"
+                          aria-label={historicalStatusMode ? 'Seleccionar página visible' : 'Seleccionar todas'}
                         />
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('publicId')}
-                      >
+                      <TableHead className={getSortHeaderClass('publicId')} onClick={() => handleSort('publicId')}>
                         <div className="flex items-center">
                           ID Público
                           <SortIcon field="publicId" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('fullName')}
-                      >
+                      <TableHead className={getSortHeaderClass('fullName')} onClick={() => handleSort('fullName')}>
                         <div className="flex items-center">
                           Nombre
                           <SortIcon field="fullName" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('rut')}
-                      >
+                      <TableHead className={getSortHeaderClass('rut')} onClick={() => handleSort('rut')}>
                         <div className="flex items-center">
                           RUT
                           <SortIcon field="rut" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('email')}
-                      >
+                      <TableHead className={getSortHeaderClass('email')} onClick={() => handleSort('email')}>
                         <div className="flex items-center">
                           Email
                           <SortIcon field="email" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('status')}
-                      >
+                      <TableHead className={getSortHeaderClass('status')} onClick={() => handleSort('status')}>
                         <div className="flex items-center">
                           Estado
                           <SortIcon field="status" />
@@ -1528,8 +1537,8 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                       </TableHead>
                       <TableHead>Tipo Seguro</TableHead>
                       <TableHead>Mandato</TableHead>
-                      <TableHead 
-                        className="text-right cursor-pointer hover:bg-muted/50 select-none"
+                      <TableHead
+                        className={`text-right ${getSortHeaderClass('estimatedAmountCLP')}`}
                         onClick={() => handleSort('estimatedAmountCLP')}
                       >
                         <div className="flex items-center justify-end">
@@ -1540,10 +1549,7 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                       <TableHead className="text-right">Monto Real</TableHead>
                       <TableHead className="text-right">Valor Nueva Prima</TableHead>
                       <TableHead className="text-center">Pago</TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('institutionId')}
-                      >
+                      <TableHead className={getSortHeaderClass('institutionId')} onClick={() => handleSort('institutionId')}>
                         <div className="flex items-center">
                           Institución
                           <SortIcon field="institutionId" />
@@ -1553,12 +1559,9 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                       <TableHead>Nº Crédito</TableHead>
                       <TableHead>Origen</TableHead>
                       <TableHead>Gestor</TableHead>
-                      <TableHead 
-                        className="cursor-pointer hover:bg-muted/50 select-none"
-                        onClick={() => handleSort('createdAt')}
-                      >
+                      <TableHead className={getSortHeaderClass('createdAt')} onClick={() => handleSort('createdAt')}>
                         <div className="flex items-center">
-                          Creación
+                          {historicalStatusMode ? 'Último movimiento' : 'Creación'}
                           <SortIcon field="createdAt" />
                         </div>
                       </TableHead>
@@ -1638,15 +1641,19 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                             const displayStatus = getDisplayStatus(refund)
                             return (
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <Badge className={getStatusColors(displayStatus)}>
-                                  {statusLabels[displayStatus] || displayStatus}
-                                </Badge>
-                                {historicalStatusMode && localFilters.status && refund.status !== localFilters.status && (
-                                  <span title={`Estado actual: ${statusLabels[refund.status]}`}>
+                                {displayStatus ? (
+                                  <Badge className={getStatusColors(displayStatus)}>
+                                    {statusLabels[displayStatus] || displayStatus}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline">Estado histórico no determinado</Badge>
+                                )}
+                                {historicalStatusMode && refund.statusChangedSinceDate && (
+                                  <span title={`Estado actual: ${statusLabels[refund.currentStatus || refund.status]}`}>
                                     <ArrowRightLeft className="h-3.5 w-3.5 text-muted-foreground" />
                                   </span>
                                 )}
-                                <OverdueRowIndicator refund={refund} />
+                                {!historicalStatusMode && <OverdueRowIndicator refund={refund} />}
                               </div>
                             )
                           })()}
@@ -1871,10 +1878,13 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                           )}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {refund.createdAt ? new Date(refund.createdAt).toLocaleString('es-CL', {
-                            dateStyle: 'short',
-                            timeStyle: 'short'
-                          }) : 'N/A'}
+                          {(() => {
+                            const date = historicalStatusMode ? refund.statusAtDateAt : refund.createdAt
+                            return date ? new Date(date).toLocaleString('es-CL', {
+                              dateStyle: 'short',
+                              timeStyle: 'short'
+                            }) : 'N/A'
+                          })()}
                         </TableCell>
                         {isCallCenter && (
                           <TableCell className="text-sm">
@@ -1954,11 +1964,17 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                           const displayStatus = getDisplayStatus(refund)
                           return (
                             <div className="flex items-center gap-1.5">
-                              <Badge className={getStatusColors(displayStatus)}>
-                                {statusLabels[displayStatus] || displayStatus}
-                              </Badge>
-                              {historicalStatusMode && localFilters.status && refund.status !== localFilters.status && (
-                                <ArrowRightLeft className="h-3 w-3 text-muted-foreground" />
+                              {displayStatus ? (
+                                <Badge className={getStatusColors(displayStatus)}>
+                                  {statusLabels[displayStatus] || displayStatus}
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline">Estado histórico no determinado</Badge>
+                              )}
+                              {historicalStatusMode && refund.statusChangedSinceDate && (
+                                <span title={`Estado actual: ${statusLabels[refund.currentStatus || refund.status]}`}>
+                                  <ArrowRightLeft className="h-3 w-3 text-muted-foreground" />
+                                </span>
                               )}
                             </div>
                           )
@@ -2170,8 +2186,10 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
                         )
                       },
                       {
-                        label: 'Fecha',
-                        value: new Date(refund.createdAt).toLocaleDateString('es-CL')
+                        label: historicalStatusMode ? 'Último movimiento' : 'Fecha de creación',
+                        value: (historicalStatusMode ? refund.statusAtDateAt : refund.createdAt)
+                          ? new Date((historicalStatusMode ? refund.statusAtDateAt : refund.createdAt)!).toLocaleDateString('es-CL')
+                          : 'N/A'
                       }
                     ]}
                   />

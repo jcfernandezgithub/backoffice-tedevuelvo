@@ -6,9 +6,17 @@ import type {
   AdminQueryParams,
   AdminListResponse,
   AdminUpdateStatusDto,
+  HistoricalSearchResponse,
 } from '@/types/refund'
+import {
+  adaptHistoricalSearchResponse,
+  buildHistoricalSearchQuery,
+  HISTORICAL_SEARCH_TIMEOUT,
+} from '@/lib/historicalRefundSearch'
 
 const API_BASE_URL = 'https://tedevuelvo-app-be.onrender.com/api/v1'
+const HISTORICAL_REQUEST_TIMEOUT_MS = 25_000
+export const HISTORICAL_SEARCH_ENABLED = import.meta.env.VITE_ENABLE_HISTORICAL_SEARCH === 'true'
 
 // Normalizar el status del servicio a nuestro formato interno
 function normalizeStatus(status: string): string {
@@ -40,6 +48,14 @@ export interface SearchParams {
   minimumEstimatedAmountCLP?: number
 }
 
+export interface HistoricalSearchParams extends SearchParams {
+  from: string
+  to: string
+  institutionId?: string
+  nroPoliza?: string
+  nroCredito?: string
+}
+
 export interface SearchResponse {
   items: RefundRequest[]
   pagination: {
@@ -64,6 +80,43 @@ class RefundAdminApiClient {
 
   async searchByUpdatedAt(params: SearchParams, signal?: AbortSignal): Promise<AdminListResponse> {
     return this.searchInternal(params, 'search-by-updated-at', signal)
+  }
+
+  async searchHistorical(params: HistoricalSearchParams, signal?: AbortSignal): Promise<HistoricalSearchResponse> {
+    const controller = new AbortController()
+    let timedOut = false
+    const abortFromParent = () => controller.abort(signal?.reason)
+    if (signal?.aborted) abortFromParent()
+    else signal?.addEventListener('abort', abortFromParent, { once: true })
+    const timeout = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, HISTORICAL_REQUEST_TIMEOUT_MS)
+
+    try {
+      const query = buildHistoricalSearchQuery(params)
+      const response = await fetch(`${API_BASE_URL}/refund-requests/admin/search-historical?${query}`, {
+        headers: await this.getAuthHeaders(),
+        signal: controller.signal,
+      })
+
+      if (response.status === 401) throw new Error('UNAUTHORIZED')
+      if (response.status === 403) throw new Error('HISTORICAL_SEARCH_FORBIDDEN')
+      if (response.status === 504) throw new Error(HISTORICAL_SEARCH_TIMEOUT)
+      if (response.status === 400) throw new Error('INVALID_HISTORICAL_QUERY')
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: 'Error al buscar el cierre histórico' }))
+        throw new Error(error.message || 'Error al buscar el cierre histórico')
+      }
+
+      return adaptHistoricalSearchResponse(await response.json())
+    } catch (error) {
+      if (timedOut) throw new Error(HISTORICAL_SEARCH_TIMEOUT)
+      throw error
+    } finally {
+      clearTimeout(timeout)
+      signal?.removeEventListener('abort', abortFromParent)
+    }
   }
 
   private async searchInternal(params: SearchParams, endpoint: 'search' | 'search-by-updated-at', signal?: AbortSignal): Promise<AdminListResponse> {

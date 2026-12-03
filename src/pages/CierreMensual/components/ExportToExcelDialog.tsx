@@ -248,6 +248,15 @@ export function ExportToExcelDialog({
   console.log('[ExportDialog] selectedRefunds.size:', selectionSize, 'totalCount:', totalCount, 'exportCount:', exportCount)
 
   const handleExport = async () => {
+    if (historicalStatusMode) {
+      toast({
+        title: 'Exportación no disponible',
+        description: 'Exportación del cierre histórico pendiente de habilitación',
+        variant: 'destructive',
+      })
+      return
+    }
+
     try {
       let dataToExport: RefundRequest[]
       let exportResult: ExportAllResult | null = null
