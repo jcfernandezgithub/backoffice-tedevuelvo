@@ -75,7 +75,7 @@ export interface CertificadoResult {
 // ──────────────────────────────────────────────────────
 // CSV parsing (reuses the same RFC4180-lite splitter as cartas-de-corte)
 // ──────────────────────────────────────────────────────
-const REQUIRED_HEADERS = [
+const CSV_HEADERS = [
   'publicId',
   'nroOperacion',
   'saldoInsoluto',
@@ -92,6 +92,7 @@ const REQUIRED_HEADERS = [
   'beneficiarioNombre',
   'beneficiarioRut',
 ] as const
+const REQUIRED_HEADERS = CSV_HEADERS.filter(header => header !== 'nroOperacion')
 
 function detectDelimiter(line: string): string {
   const candidates = [',', ';', '\t', '|']
@@ -148,7 +149,7 @@ export function parseCsv(text: string): { rows: CertificadoCsvRow[]; error?: str
   }
 
   const idx: Record<string, number> = {}
-  REQUIRED_HEADERS.forEach(h => { idx[h] = headers.indexOf(h) })
+  CSV_HEADERS.forEach(h => { idx[h] = headers.indexOf(h) })
 
   const rows: CertificadoCsvRow[] = []
   for (let i = 1; i < lines.length; i++) {
@@ -177,9 +178,9 @@ export function parseCsv(text: string): { rows: CertificadoCsvRow[]; error?: str
 }
 
 export function buildExampleCsv(): string {
-  const header = REQUIRED_HEADERS.join(',')
+  const header = CSV_HEADERS.join(',')
   const examples = [
-    '"abc-1234-5678","CRD-66666","5000000","","","Av. Providencia","1234","301","Santiago","Providencia","+56 9 1234 5678","M","SI","Banco de Chile","97.004.000-5"',
+    '"abc-1234-5678","","5000000","","","Av. Providencia","1234","301","Santiago","Providencia","+56 9 1234 5678","M","SI","Banco de Chile","97.004.000-5"',
     '"def-2345-6789","CRD-77777","8000000","09/06/2026","09/04/2028","Los Alerces","456","","Concepción","Concepción","+56 9 8765 4321","F","SI","",""',
   ]
   return [header, ...examples].join('\n') + '\n'
@@ -364,9 +365,6 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
   if (!row.publicId) {
     return { ...base, status: 'skipped', reason: 'Falta publicId' }
   }
-  if (!row.nroOperacion) {
-    return { ...base, status: 'skipped', reason: 'Falta nroOperacion (Nº de crédito) en el CSV' }
-  }
 
   // 2. Fetch refund
   let refund: RefundRequest
@@ -376,10 +374,22 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
     return { ...base, status: 'skipped', reason: 'Solicitud no encontrada' }
   }
 
+  // The individual certificate also maps the stored nroCredito to Nº Operación.
+  // Keep CSV overrides, but never replace a stored value with an empty CSV cell.
+  const storedOperation = refund.calculationSnapshot?.nroCredito
+  const nroOperacion = row.nroOperacion.trim() || (
+    typeof storedOperation === 'string' || typeof storedOperation === 'number'
+      ? String(storedOperation).trim()
+      : ''
+  )
   const enriched = {
     ...base,
+    nroOperacion,
     fullName: refund.fullName,
     institutionId: refund.institutionId,
+  }
+  if (!nroOperacion) {
+    return { ...enriched, status: 'skipped', reason: 'Número de operación no disponible en la solicitud ni en el CSV' }
   }
 
   // 3. Minimum status check
@@ -498,7 +508,7 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
   // The individual certificate flow does not persist this before upload, and the
   // backend PATCH /admin/:publicId/update can return 404 even when detail/folio
   // endpoints find the same publicId. The batch must not fail on that non-critical call.
-  const snapPatch: Record<string, any> = { nroCredito: row.nroOperacion }
+  const snapPatch: Record<string, any> = { nroCredito: nroOperacion }
   if (row.saldoInsoluto) snapPatch.csvSaldoInsoluto = saldoInsolutoNum
   refund.calculationSnapshot = { ...(refund.calculationSnapshot || {}), ...snapPatch }
 
@@ -520,7 +530,7 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
     celular: row.celular || refund.phone || '',
     sexo: sexoNorm,
     autorizaEmail: autorizaNorm,
-    nroOperacion: row.nroOperacion,
+    nroOperacion,
     fechaInicioCredito: normalizeDate(row.fechaInicioCobertura) || fallbackDates.fechaInicio,
     fechaFinCredito: normalizeDate(row.fechaFinCobertura) || fallbackDates.fechaFin,
     saldoInsoluto: String(saldoInsolutoNum),
@@ -536,7 +546,7 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
       // (Southbridge, Póliza 0020123902). Autocompletamos lo que está en el
       // snapshot; el resto (estado civil, región, ejecutivo) queda en blanco.
       const cesantiaForm = buildCesantiaFormFromRefund(refund, folio, {
-        nroOperacion: row.nroOperacion,
+        nroOperacion,
         montoCredito: String(saldoInsolutoNum),
       })
       const { blob } = await buildCesantiaPdf(refund, cesantiaForm)

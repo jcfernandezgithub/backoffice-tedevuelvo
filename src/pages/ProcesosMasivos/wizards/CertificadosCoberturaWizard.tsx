@@ -152,7 +152,7 @@ export default function CertificadosCoberturaWizard() {
               <Upload className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-sm font-medium">Selecciona un archivo CSV</p>
               <p className="text-xs text-muted-foreground mt-1">
-                15 columnas. Obligatorios: <code className="font-mono">publicId</code>, <code className="font-mono">nroOperacion</code>.
+                Identificador obligatorio: <code className="font-mono">publicId</code>. Número de operación (<code className="font-mono">nroOperacion</code>) opcional: se usa el guardado en la solicitud.
               </p>
               <p className="text-xs text-muted-foreground">Máximo 100 solicitudes por archivo.</p>
               <div className="flex gap-2 justify-center mt-4">
@@ -186,6 +186,7 @@ export default function CertificadosCoberturaWizard() {
                 <li>Para <strong>Chevrolet SF</strong> los campos <code>beneficiarioNombre</code> y <code>beneficiarioRut</code> son obligatorios. En Banco de Chile el beneficiario se fija en el template.</li>
                 <li>Si <code>fechaInicioCobertura</code>/<code>fechaFinCobertura</code> vienen vacíos, se calculan desde la transición a "Ingresada" + cuotas pendientes.</li>
                 <li>Si <code>saldoInsoluto</code> viene vacío, se toma del snapshot.</li>
+                <li>Puedes omitir la columna <code>nroOperacion</code> o dejarla vacía; si tampoco hay número de operación en la solicitud, esa fila se omite.</li>
               </ul>
             </div>
           </div>
@@ -222,14 +223,14 @@ export default function CertificadosCoberturaWizard() {
                 </TableHeader>
                 <TableBody>
                   {csvRows.map((r) => {
-                    const missing = !r.publicId || !r.nroOperacion
+                    const missing = !r.publicId
                     return (
                       <TableRow key={r.lineNumber} className={missing ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''}>
                         <TableCell className="font-mono text-xs">{r.lineNumber}</TableCell>
                         <TableCell className="font-mono text-xs">
                           {r.publicId || <span className="text-destructive">— vacío —</span>}
                         </TableCell>
-                        <TableCell className="text-xs">{r.nroOperacion || <span className="text-destructive">—</span>}</TableCell>
+                        <TableCell className="text-xs">{r.nroOperacion || <span className="text-muted-foreground">Desde solicitud</span>}</TableCell>
                         <TableCell className="text-xs">{r.saldoInsoluto || <span className="text-muted-foreground">snapshot</span>}</TableCell>
                         <TableCell className="text-xs">{r.fechaInicioCobertura || <span className="text-muted-foreground">auto</span>}</TableCell>
                         <TableCell className="text-xs">{r.fechaFinCobertura || <span className="text-muted-foreground">auto</span>}</TableCell>
