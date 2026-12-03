@@ -13,6 +13,35 @@ function rowWithoutOperation() {
   return { ...row, nroOperacion: '' }
 }
 
+test('solo publicId es obligatorio y todas las columnas omitidas quedan vacías', () => {
+  const parsed = parseCsv('publicId\nSOL-123\n')
+  expect(parsed.error).toBeUndefined()
+  expect(parsed.rows).toHaveLength(1)
+  expect(parsed.rows[0]).toEqual({
+    lineNumber: 2, publicId: 'SOL-123', nroOperacion: '', saldoInsoluto: '',
+    fechaInicioCobertura: '', fechaFinCobertura: '', direccion: '', numero: '',
+    depto: '', ciudad: '', comuna: '', celular: '', sexo: '', autorizaEmail: '',
+    beneficiarioNombre: '', beneficiarioRut: '',
+  })
+})
+
+test('acepta el formato del archivo reportado con dirección, ciudad y comuna separados por punto y coma', () => {
+  const parsed = parseCsv('publicId;direccion;ciudad;comuna\nSOL-123;Calle Prueba 123;Metropolitana;Cerro Navia\n')
+  expect(parsed.error).toBeUndefined()
+  expect(parsed.rows).toHaveLength(1)
+  expect(parsed.rows[0]?.publicId).toBe('SOL-123')
+  expect(parsed.rows[0]?.direccion).toBe('Calle Prueba 123')
+  expect(parsed.rows[0]?.ciudad).toBe('Metropolitana')
+  expect(parsed.rows[0]?.comuna).toBe('Cerro Navia')
+  expect(parsed.rows[0]?.nroOperacion).toBe('')
+})
+
+test('sigue rechazando archivos sin columna publicId', () => {
+  const parsed = parseCsv('direccion;ciudad\nCalle Prueba 123;Santiago\n')
+  expect(parsed.rows).toEqual([])
+  expect(parsed.error).toBeDefined()
+})
+
 test('acepta omitir la columna nroOperacion sin desplazar las otras columnas', () => {
   const csv = buildExampleCsv().trim().split('\n').map(line => {
     const columns = line.split(',')

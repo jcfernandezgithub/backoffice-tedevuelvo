@@ -92,7 +92,7 @@ const CSV_HEADERS = [
   'beneficiarioNombre',
   'beneficiarioRut',
 ] as const
-const REQUIRED_HEADERS = CSV_HEADERS.filter(header => header !== 'nroOperacion')
+const REQUIRED_HEADERS = ['publicId'] as const
 
 function detectDelimiter(line: string): string {
   const candidates = [',', ';', '\t', '|']

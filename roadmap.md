@@ -101,6 +101,7 @@
 - [x] Renombrar la pestaña y mostrar cliente, RUT y entidad bancaria en revisión y resultados.
 - [ ] Verificar envío bancario real: requiere sesión administrativa y solicitudes autorizadas; no se realizaron envíos reales.
 ## Validación de pagos con nómina del banco
+- [x] Corregir carga de Certificados de Cobertura: solo publicId es columna obligatoria; aceptar archivos con columnas opcionales omitidas y conservar validaciones de generación.
 - [x] Hacer opcional nroOperacion en el CSV de Certificados de Cobertura y reutilizar el número de operación guardado; omitir filas sin dato en ambas fuentes.
 - [x] Validar carga_tdv contra nómina PDF (RUT + monto, referencia «Pagado»), predefinida y con opción de continuar sin nómina.
 - [ ] Probar con sesión real en Procesos masivos → Pagos.
