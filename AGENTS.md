@@ -28,5 +28,3 @@
 - Bulk status writes are sequential and stop on uncertain failures without automatic retries, because the API response does not confirm n8n completion.
 - Bulk bank results read the current refund state with bounded read-only polling and manual refresh; the initial write response is not the final state and a SUBMITTED read does not certify n8n completion.
 - Shared app flex columns use min-w-0; wide tabs and tables scroll within their own containers so mobile layouts cannot widen the document.
-- Bulk payments (carga_tdv) validate against the bank payroll PDF by default, parsed in the browser with pdfjs and matched by RUT + exact amount, each payroll record used once; only REFERENCIA «Pagado» is payable, and processing without the payroll requires explicit confirmation, because a rejected transfer must never be marked Pagada. This is a client-side safeguard; the server does not enforce it.
-- Bank-rejected payroll rows count as «Con problema»; the card hands their refunds to the bank-data email wizard as a preset selection (re-checked before each send), and the Pagos tab stays mounted so its review survives the tab switch.
