@@ -8,6 +8,8 @@
 ## Orden de columnas · Altas de Cia Cesantía
 - [x] Mover «Institución bancaria» y «Número de crédito» a las columnas N y O, después del mail y antes de la dirección del asegurado, sin quitar campos; cuatro pruebas de orden aprobadas.
 - [ ] Confirmar el orden en un archivo generado desde Cierre mensual: requiere sesión autorizada para descargar el Excel.
+## Versión 4.5.9
+- [x] Separar los cambios del 03/12 en una versión propia: README y login en 4.5.9; el visor de contraseña queda documentado en 4.5.8 con su fecha original.
 ## Versión 4.5.8
 - [x] Añadir el ojito de visualización de contraseña en el login, con estado accesible y alcance por teclado; verificado en computador y teléfono sin cambiar el envío del formulario.
 - [x] Documentar el cambio en el README y actualizar la versión visible del login a 4.5.8.
