@@ -28,6 +28,14 @@
 - Se conserva la excepción existente de ese correo, las restricciones de los demás roles, los accesos a páginas y las validaciones de mandato y datos confirmados; la autorización del servidor no cambia.
 - Se aprobaron seis pruebas de visibilidad por rol y sesión; queda pendiente verificar la apertura con una sesión CALLCENTER real.
 
+#### Dashboard: desglose de la venta por call center y usuario
+- La sección **Call Center** del Dashboard muestra ahora el bloque **Desglose por call center**: una tarjeta por empresa (según el dominio del correo del usuario) con **Solicitudes gestionadas**, **Total primas estimadas**, **Ticket promedio** y **% de las gestionadas**.
+- Al abrir una tarjeta se despliega la tabla de sus usuarios con **Usuario**, **Correo**, **Estado** (Activo, Inactivo o Desconocido), **Solicitudes**, **Primas estimadas**, **Ticket promedio** y **% del call center**.
+- Cada indicador compara el período seleccionado con el anterior; un grupo o usuario ausente en la comparación parte desde cero, y cuando el valor anterior es cero se muestra **Sin base de comparación**.
+- La **cuenta compartida** `admin@callcenter.cl` conserva su venta en un grupo propio, sin repartirla entre los usuarios nuevos; el grupo **Sin identificar** agrupa las ventas sin autor resoluble o sin empresa configurada.
+- El desglose se acepta solo con la versión de contrato `call-center-breakdown-v1`; si la respuesta no lo trae o la versión no coincide, el bloque no se muestra y los totales actuales siguen funcionando igual. Un desglose vacío válido se distingue de una respuesta antigua y muestra **No hay gestiones para desglosar en el período seleccionado**.
+- Se aprobaron veintidós pruebas de contrato, adaptación, comparación y estados; queda pendiente verificar el desglose con datos reales tras publicar.
+
 #### Versión visible
 - Se actualizó la versión visible del login a **4.6.0**.
 
