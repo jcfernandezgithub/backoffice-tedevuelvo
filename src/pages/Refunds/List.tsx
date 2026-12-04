@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import * as XLSX from 'xlsx'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { HistoricalSearchParams, refundAdminApi, SearchParams } from '@/services/refundAdminApi'
@@ -31,7 +32,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
-import { Search, Filter, RotateCw, X, Copy, Check, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, AlertCircle, Flag, Clock, Info, ArrowRightLeft, Loader2, FileUp, ArrowRight } from 'lucide-react'
+import { Search, Filter, RotateCw, X, Copy, Check, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, AlertCircle, Flag, Clock, Info, ArrowRightLeft, Loader2, FileUp, ArrowRight, Download } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { GenerateExcelDialog } from './components/GenerateExcelDialog'
 import { ExportToExcelDialog } from './components/ExportToExcelDialog'
@@ -46,9 +47,10 @@ import { derivePremiumsFromSnapshot } from '@/lib/snapshotPremiums'
 import { EstimatedAmountCell } from '@/components/common/EstimatedAmountCell'
 import { resolveDisplayAmount } from '@/lib/refundDisplayAmount'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { fetchAllDocumentUploads, documentUploadExportRows } from '@/lib/callCenterDocumentUploadsExport'
 import { useCallCenterDocumentUploads } from '@/hooks/useCallCenterDocumentUploads'
 import { DocumentUploadFilters } from '@/pages/GestionCallCenter/DocumentUploadFilters'
-import { documentUploadsList } from '@/services/callCenterDocumentUploadsApi'
+import { documentUploadsList, loadDocumentUploads } from '@/services/callCenterDocumentUploadsApi'
 import { readDocumentFilters, writeDocumentFilters, formatUploadDate, type DocumentUploadFilters as UploadFilters } from '@/lib/callCenterDocumentUploads'
 
 
@@ -124,6 +126,20 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
   const applyUploads = (next: UploadFilters) => {
     setSearchParams(writeDocumentFilters(searchParams, next))
     void uploads.refresh()
+  }
+  const [exportingUploads, setExportingUploads] = useState(false)
+  const exportUploads = async () => {
+    setExportingUploads(true)
+    try {
+      const items = await fetchAllDocumentUploads(uploadFilters, f => loadDocumentUploads(f))
+      const ws = XLSX.utils.json_to_sheet(documentUploadExportRows(items))
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Documentos subidos')
+      XLSX.writeFile(wb, `documentos-subidos-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      toast({ title: 'Exportación lista', description: `${items.length} solicitudes exportadas.` })
+    } catch (e) {
+      toast({ title: 'No se pudo exportar', description: e instanceof Error ? e.message : 'Inténtalo nuevamente.', variant: 'destructive' })
+    } finally { setExportingUploads(false) }
   }
   const openDetail = (publicId: string) => navigate(`${detailBasePath}/${publicId}`, documentsActive ? { state: { backUrl: `${detailBasePath}?${searchParams}` } } : undefined)
 
@@ -1146,7 +1162,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         </div>
         {uploads.weekly.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{uploads.weekly.error.message}</span><Button variant="outline" size="sm" onClick={() => uploads.weekly.refetch()}>Reintentar contador</Button></div>}
       </div>}
-      {documentsActive ? <DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /> : <Card>
+      {documentsActive ? <><DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /><div className="flex justify-end"><Button variant="outline" size="sm" disabled={exportingUploads || !(uploads.results.data?.pagination.total)} onClick={exportUploads}>{exportingUploads ? <Loader2 className="h-4 w-4 mr-2 motion-safe:animate-spin" /> : <Download className="h-4 w-4 mr-2" />}{exportingUploads ? 'Exportando…' : `Exportar a Excel (${uploads.results.data?.pagination.total ?? 0})`}</Button></div></> : <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
