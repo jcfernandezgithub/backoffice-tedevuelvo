@@ -1,10 +1,10 @@
 # Welcome to your Lovable project
 
-## Versión 4.5.10
+## Versión 4.6.0
 
 ## Changelog
 
-### Versión 4.5.10 - 2026-12-04
+### Versión 4.6.0 - 2026-12-04
 
 #### Exportación histórica completa en Cierre Mensual
 - Con **Estado en fecha** activo, el botón **Exportar todo el resultado filtrado** obtiene todas las solicitudes de la última búsqueda aplicada mediante una única consulta a `export-historical`, sin limitarse a la página visible.
@@ -25,7 +25,7 @@
 - Se aprobaron seis pruebas de visibilidad por rol y sesión; queda pendiente verificar la apertura con una sesión CALLCENTER real.
 
 #### Versión visible
-- Se actualizó la versión visible del login a **4.5.10**.
+- Se actualizó la versión visible del login a **4.6.0**.
 
 ### Versión 4.5.9 - 2026-12-03
 

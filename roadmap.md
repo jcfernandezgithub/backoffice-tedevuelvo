@@ -1,4 +1,4 @@
-# Versión 4.5.10
+# Versión 4.6.0
 - [x] Actualizar README y login: exportación histórica completa en Cierre Mensual, corrección de ñ/tildes en CSV y botones de documentos para CALLCENTER.
 
 # Call Center · botones de documentos
