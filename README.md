@@ -14,6 +14,11 @@
 - **Exportación a Excel:** al abrir los usuarios de un call center aparece **Exportar usuarios a Excel** (solo ese call center) y arriba del desglose **Exportar todo a Excel**, que descarga un archivo con un resumen por call center, una hoja con todos los usuarios y una hoja por cada call center. Cada hoja trae estado, solicitudes, primas, ticket promedio y participación, con formato de pesos y porcentajes.
 - Se aprobaron las pruebas de líderes, gráfico y exportación; queda pendiente revisar el gráfico y descargar un Excel con datos reales tras publicar.
 
+#### Call Center: Carta de Corte y certificados también para ADMIN
+- En la vista Call Center de una solicitud, los usuarios con rol **ADMIN** ven ahora los botones **Carta de Corte** y **Certificados de Cobertura**, igual que los usuarios **CALLCENTER**.
+- Los demás roles mantienen sus permisos anteriores en esa pantalla; un administrador sigue teniendo además los mismos botones en el detalle desde **Solicitudes** y **Cierre Mensual**.
+- Se aprobaron las pruebas de roles permitidos, roles excluidos y sesión ausente; queda pendiente confirmarlo con una sesión real.
+
 #### Alianzas: búsqueda de usuarios más cómoda
 - Al escribir en el filtro de usuarios de una alianza, la búsqueda espera **medio segundo** desde que se deja de escribir, en lugar de buscar con cada letra.
 - Presionar **Enter** busca de inmediato, y limpiar los filtros también vacía el campo.
