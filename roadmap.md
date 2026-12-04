@@ -1,3 +1,8 @@
+# Call Center · botones de documentos
+- [x] Habilitar certificados y Carta de Corte para el rol CALLCENTER desde la vista Call Center, conservando la excepción existente del correo y los demás roles, rutas y validaciones.
+- [x] Aprobar seis pruebas: CALLCENTER habilitado, cuatro roles sin ampliación y sesión ausente sin acceso; se conservan las validaciones de generación.
+- [ ] Comprobar apertura de certificados y Carta de Corte con sesión CALLCENTER real: el entorno no puede obtener sesión del sistema externo.
+
 # Certificados masivos · caracteres de planillas
 - [x] Leer CSV UTF-8, Windows-1252 y UTF-16 con BOM sin perder ñ ni tildes; rechazar caracteres ya dañados y descargar el ejemplo con BOM para Excel.
 - [x] Aprobar 20 pruebas de lectura/regresión y comprobar «Vicuña Mackenna» en los PDF de Banco de Chile, genérico y Chevrolet; página de notificación revisada visualmente sin caracteres extraños ni recortes, sin generar ni subir documentos reales.
