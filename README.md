@@ -13,6 +13,10 @@
 - Los folios se asignan recién al confirmar Desgravamen, reutilizando los existentes. Respuestas incompletas, errores o folios faltantes bloquean la descarga para evitar archivos parciales.
 - La exportación permanece solo en memoria y se descarta al cambiar los filtros aplicados, desactivar Estado en fecha o salir de la pantalla; cambiar de página no la altera. Las exportaciones normales y las de Solicitudes mantienen su funcionamiento anterior.
 
+#### Call Center: exportar Documentos subidos a Excel
+- En la pestaña **Documentos subidos** se agregó el botón **Exportar a Excel (N)**, que descarga todas las solicitudes de la búsqueda aplicada (recorriendo todas las páginas), no solo la página visible.
+- Columnas: ID solicitud, cliente, RUT, correo, teléfono, institución, monto estimado, documentos subidos en el rango, último documento subido, tipos de documento y fecha de creación.
+
 #### Certificados masivos: ñ y tildes en archivos CSV
 - Se corrigió la lectura de CSV de Excel para conservar **ñ, Ñ y tildes** en direcciones, comunas y beneficiarios, antes de generar el PDF.
 - Se aceptan archivos **UTF-8**, **Windows-1252** y **UTF-16 con BOM**, normalizando las letras compuestas; el CSV de ejemplo incluye BOM UTF-8 para facilitar su apertura en Excel.
