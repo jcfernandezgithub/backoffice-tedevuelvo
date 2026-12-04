@@ -38,6 +38,12 @@ interface GenerateExcelDialogProps {
   selectedRefunds: RefundRequest[]
   mode?: InsuranceMode
   onClose?: () => void
+  /** Texto del alcance (p. ej. resultado histórico completo) en lugar de "seleccionada(s)". */
+  scopeLabel?: string
+  /** Deshabilita el botón explicando la incompatibilidad con los filtros aplicados. */
+  disabledReason?: string
+  /** Los items ya traen los datos personales (exportación histórica): no pedir detalle uno a uno. */
+  skipDetailPrefill?: boolean
 }
 
 const EMPTY_REFUND_DATA: RefundExcelData = {
@@ -67,7 +73,7 @@ function matchesMode(snapshot: any, mode: InsuranceMode): boolean {
   return type === mode || type === 'ambos'
 }
 
-export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onClose }: GenerateExcelDialogProps) {
+export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onClose, scopeLabel, disabledReason, skipDetailPrefill = false }: GenerateExcelDialogProps) {
   const [open, setOpen] = useState(false)
   const [refundData, setRefundData] = useState<Record<string, RefundExcelData>>({})
   const [loadingRut, setLoadingRut] = useState<string | null>(null)
@@ -148,6 +154,8 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
     // 1) Inmediato: con lo que ya tenemos en memoria
     filteredRefunds.forEach(refund => mergePrefill(refund.id, fromRefund(refund)))
 
+    if (skipDetailPrefill) return
+
     // 2) Refresco desde el backend para traer datos guardados posteriormente
     const run = async () => {
       setPrefilling(true)
@@ -177,7 +185,7 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
     return () => {
       cancelled = true
     }
-  }, [open, filteredRefunds])
+  }, [open, filteredRefunds, skipDetailPrefill])
 
   const dialogTotalPages = Math.max(1, Math.ceil(filteredRefunds.length / DIALOG_PAGE_SIZE))
 
@@ -286,29 +294,28 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
 
     const ufDelDia = Number(String(ufValue).replace(/\./g, '').replace(',', '.'))
 
-    // Asignar/obtener nroFolio para cada solicitud en paralelo
-    let folioByRefundId: Record<string, string> = {}
-    try {
-      const results = await Promise.all(
-        filteredRefunds.map(async (r) => {
+    // Asignar/obtener nroFolio (el backend reutiliza los existentes) con concurrencia acotada
+    const folioByRefundId: Record<string, string> = {}
+    const folioQueue = [...filteredRefunds]
+    await Promise.all(
+      Array.from({ length: Math.min(3, folioQueue.length) }, async () => {
+        while (folioQueue.length > 0) {
+          const r = folioQueue.shift()!
           try {
             const res = await refundAdminApi.assignFolio(r.publicId)
-            return [r.id, res.nroFolio] as const
+            folioByRefundId[r.id] = res.nroFolio || ''
           } catch {
-            return [r.id, ''] as const
+            folioByRefundId[r.id] = ''
           }
-        })
-      )
-      folioByRefundId = Object.fromEntries(results)
-    } catch {
-      // continua con folios vacíos si algo falla
-    }
+        }
+      })
+    )
 
     const missingFolio = filteredRefunds.filter((r) => !folioByRefundId[r.id])
     if (missingFolio.length > 0) {
       toast({
         title: 'Error al asignar folios',
-        description: `No se pudo obtener el folio de ${missingFolio.length} solicitud(es)`,
+        description: `No se pudo obtener el folio de ${missingFolio.length} solicitud(es): ${missingFolio.slice(0, 5).map((r) => r.publicId).join(', ')}${missingFolio.length > 5 ? '…' : ''}. No se generó el archivo.`,
         variant: 'destructive',
       })
       return
@@ -451,7 +458,7 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="default" disabled={filteredRefunds.length === 0} className="gap-2">
+        <Button variant="default" disabled={filteredRefunds.length === 0 || !!disabledReason} title={disabledReason} className="gap-2">
           <FileSpreadsheet className="h-4 w-4" />
           Archivo Altas CIA {modeLabel} ({filteredRefunds.length})
         </Button>
@@ -461,7 +468,7 @@ export function GenerateExcelDialog({ selectedRefunds, mode = 'desgravamen', onC
         <DialogHeader>
           <DialogTitle>Generar Excel de Altas CIA - {modeLabel}</DialogTitle>
           <DialogDescription>
-            Se generará un archivo Excel con {filteredRefunds.length} solicitud(es) seleccionada(s) del tipo {modeLabel}. Complete la información
+            Se generará un archivo Excel con {filteredRefunds.length} solicitud(es) {scopeLabel ?? 'seleccionada(s)'} del tipo {modeLabel}. Complete la información
             requerida para cada solicitud:
           </DialogDescription>
         </DialogHeader>

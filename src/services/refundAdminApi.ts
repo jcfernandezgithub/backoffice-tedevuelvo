@@ -15,6 +15,15 @@ import {
 } from '@/lib/historicalRefundSearch'
 
 const API_BASE_URL = 'https://tedevuelvo-app-be.onrender.com/api/v1'
+import {
+  adaptHistoricalExportResponse,
+  buildHistoricalExportQuery,
+  HistoricalExportError,
+  historicalExportErrorFromStatus,
+  HISTORICAL_EXPORT_TIMEOUT_MS,
+  type HistoricalExportResult,
+} from '@/lib/historicalRefundExport'
+
 const HISTORICAL_REQUEST_TIMEOUT_MS = 25_000
 
 // Normalizar el status del servicio a nuestro formato interno
@@ -112,6 +121,41 @@ class RefundAdminApiClient {
     } catch (error) {
       if (timedOut) throw new Error(HISTORICAL_SEARCH_TIMEOUT)
       throw error
+    } finally {
+      clearTimeout(timeout)
+      signal?.removeEventListener('abort', abortFromParent)
+    }
+  }
+
+  /** Exportación completa del universo histórico filtrado: una sola llamada, sin page/limit. */
+  async exportHistorical(params: HistoricalSearchParams, signal?: AbortSignal): Promise<HistoricalExportResult> {
+    const controller = new AbortController()
+    let timedOut = false
+    const abortFromParent = () => controller.abort(signal?.reason)
+    if (signal?.aborted) abortFromParent()
+    else signal?.addEventListener('abort', abortFromParent, { once: true })
+    const timeout = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, HISTORICAL_EXPORT_TIMEOUT_MS)
+
+    try {
+      const query = buildHistoricalExportQuery(params)
+      const response = await fetch(`${API_BASE_URL}/refund-requests/admin/export-historical?${query}`, {
+        headers: await this.getAuthHeaders(),
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw historicalExportErrorFromStatus(response.status, body?.code ?? body?.error)
+      }
+      return adaptHistoricalExportResponse(await response.json())
+    } catch (error) {
+      if (timedOut) throw new HistoricalExportError('TIMEOUT')
+      if (signal?.aborted) throw error
+      if (error instanceof HistoricalExportError) throw error
+      throw new HistoricalExportError('NETWORK')
     } finally {
       clearTimeout(timeout)
       signal?.removeEventListener('abort', abortFromParent)

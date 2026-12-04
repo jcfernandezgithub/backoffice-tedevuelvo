@@ -39,6 +39,7 @@ import { Search, Filter, RotateCw, X, Copy, Check, ArrowUpDown, ArrowUp, ArrowDo
 import { toast } from '@/hooks/use-toast'
 import { GenerateExcelDialog } from './components/GenerateExcelDialog'
 import { ExportToExcelDialog } from './components/ExportToExcelDialog'
+import { HistoricalExportDialog } from './components/HistoricalExportDialog'
 import { MobileCard } from '@/components/common/MobileCard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { getInstitutionDisplayName } from '@/lib/institutionHomologation'
@@ -1046,11 +1047,15 @@ export default function CierreMensualList({ title = 'Cierre Mensual', listTitle 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <h1 className="text-2xl md:text-3xl font-bold">{title}</h1>
         <div className="flex flex-wrap gap-2">
-          {!isMobile && historicalStatusMode && (
-            <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-              <Info className="h-4 w-4 shrink-0" />
-              Exportación del cierre histórico pendiente de habilitación
-            </div>
+          {!isMobile && historicalStatusMode && historicalFilters && (
+            <HistoricalExportDialog
+              key={JSON.stringify({ ...historicalFilters, page: undefined })}
+              filters={historicalFilters}
+              listedTotal={totalFiltered}
+              partnerNameMap={partnerNameMap}
+              gestorNameMap={gestorNameMap}
+              mandateStatuses={mandateStatuses || {}}
+            />
           )}
           {!isMobile && !historicalStatusMode && (
             <>
