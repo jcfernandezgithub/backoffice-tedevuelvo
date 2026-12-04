@@ -1,3 +1,10 @@
+# Dashboard · desglose de Call Center
+- [x] Integrar el contrato `call-center-breakdown-v1` sin consultas adicionales ni directorio de usuarios en el navegador.
+- [x] Mostrar tarjetas desplegables por empresa y usuarios, conservando cuenta compartida, inactivos y autores sin identificar.
+- [x] Comparar empresas por key y usuarios por userId, usando cero para ausentes y «Sin base de comparación» cuando el período anterior es cero.
+- [x] Aprobar 22 pruebas de contrato, compatibilidad y comparación; revisar computador/teléfono con respuestas simuladas, dos consultas con comparación y sin desborde horizontal; compilación correcta.
+- [ ] Publicar y verificar con sesión autorizada, pendiente de confirmación del usuario para publicar; el sistema de cuentas externo no permite obtener sesión en el navegador de pruebas.
+
 # Versión 4.6.0
 - [x] Actualizar README y login: exportación histórica completa en Cierre Mensual, corrección de ñ/tildes en CSV y botones de documentos para CALLCENTER.
 
