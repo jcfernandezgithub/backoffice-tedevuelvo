@@ -76,6 +76,7 @@ const App = () => (
                 <Route path="/calculadora" element={<CalculadoraPage />} />
                 <Route path="/nomina-devoluciones" element={<NominaDevoluciones />} />
                 <Route path="/ajustes" element={<AjustesPage />} />
+                <Route path="/entidades-financieras" element={<Navigate to="/ajustes?tab=entidades-financieras" replace />} />
               </Route>
             </Route>
             <Route element={<AdminRoute />}>

@@ -1,8 +1,188 @@
 # Welcome to your Lovable project
 
-## Versión 4.5.1
+## Versión 4.6.0
 
 ## Changelog
+
+### Versión 4.6.0 - 2026-12-04
+
+#### Exportación histórica completa en Cierre Mensual
+- Con **Estado en fecha** activo, el botón **Exportar todo el resultado filtrado** obtiene todas las solicitudes de la última búsqueda aplicada mediante una única consulta a `export-historical`, sin limitarse a la página visible.
+- Permite descargar el **Excel completo** y generar **Altas CIA Desgravamen y Cesantía**; el Excel muestra el estado al corte y el estado actual en columnas separadas.
+- Se muestran los filtros aplicados y las cantidades incluidas; si se filtra por un seguro, se deshabilita el archivo CIA del otro.
+- Los folios se asignan recién al confirmar Desgravamen, reutilizando los existentes. Respuestas incompletas, errores o folios faltantes bloquean la descarga para evitar archivos parciales.
+- La exportación permanece solo en memoria y se descarta al cambiar los filtros aplicados, desactivar Estado en fecha o salir de la pantalla; cambiar de página no la altera. Las exportaciones normales y las de Solicitudes mantienen su funcionamiento anterior.
+
+#### Call Center: exportar Documentos subidos a Excel
+- En la pestaña **Documentos subidos** se agregó el botón **Exportar a Excel (N)**, que descarga todas las solicitudes de la búsqueda aplicada (recorriendo todas las páginas), no solo la página visible.
+- Columnas: ID solicitud, cliente, RUT, correo, teléfono, institución, monto estimado, documentos subidos en el rango, último documento subido, tipos de documento y fecha de creación.
+
+#### Certificados masivos: ñ y tildes en archivos CSV
+- Se corrigió la lectura de CSV de Excel para conservar **ñ, Ñ y tildes** en direcciones, comunas y beneficiarios, antes de generar el PDF.
+- Se aceptan archivos **UTF-8**, **Windows-1252** y **UTF-16 con BOM**, normalizando las letras compuestas; el CSV de ejemplo incluye BOM UTF-8 para facilitar su apertura en Excel.
+- Si el archivo ya contiene caracteres dañados, se solicita exportarlo nuevamente desde la planilla original, sin inventar las letras perdidas.
+- Se comprobó la dirección **Vicuña Mackenna** en los certificados de Banco de Chile, genérico y Chevrolet. Los documentos ya generados no se modifican automáticamente y deben regenerarse tras desplegar la corrección.
+
+#### Generación de documentos para usuarios CALLCENTER
+- En la vista **Call Center**, todos los usuarios con rol **CALLCENTER** pueden visualizar los botones de **Certificados de Cobertura** y **Carta de Corte**, sin depender del correo especial `admin@callcenter.cl`.
+- Se conserva la excepción existente de ese correo, las restricciones de los demás roles, los accesos a páginas y las validaciones de mandato y datos confirmados; la autorización del servidor no cambia.
+- Se aprobaron seis pruebas de visibilidad por rol y sesión; queda pendiente verificar la apertura con una sesión CALLCENTER real.
+
+#### Dashboard: desglose de la venta por call center y usuario
+- La sección **Call Center** del Dashboard muestra ahora el bloque **Desglose por call center**: una tarjeta por empresa (según el dominio del correo del usuario) con **Solicitudes gestionadas**, **Total primas estimadas**, **Ticket promedio** y **% de las gestionadas**.
+- Al abrir una tarjeta se despliega la tabla de sus usuarios con **Usuario**, **Correo**, **Estado** (Activo, Inactivo o Desconocido), **Solicitudes**, **Primas estimadas**, **Ticket promedio** y **% del call center**.
+- Cada indicador compara el período seleccionado con el anterior; un grupo o usuario ausente en la comparación parte desde cero, y cuando el valor anterior es cero se muestra **Sin base de comparación**.
+- La **cuenta compartida** `admin@callcenter.cl` conserva su venta en un grupo propio, sin repartirla entre los usuarios nuevos; el grupo **Sin identificar** agrupa las ventas sin autor resoluble o sin empresa configurada.
+- El desglose se acepta solo con la versión de contrato `call-center-breakdown-v1`; si la respuesta no lo trae o la versión no coincide, el bloque no se muestra y los totales actuales siguen funcionando igual. Un desglose vacío válido se distingue de una respuesta antigua y muestra **No hay gestiones para desglosar en el período seleccionado**.
+- Se aprobaron veintidós pruebas de contrato, adaptación, comparación y estados; queda pendiente verificar el desglose con datos reales tras publicar.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.6.0**.
+
+### Versión 4.5.9 - 2026-12-03
+
+#### Archivo de altas CIA Cesantía (Cierre Mensual)
+- Se agregaron las columnas **Institución bancaria** y **Número de crédito**, ubicadas en las columnas **N** y **O** (después del email y antes de la dirección del asegurado), sin quitar columnas existentes.
+
+#### Pagos masivos validados contra la nómina del banco
+- Al marcar solicitudes como **Pagada** desde el archivo carga_tdv, se valida por defecto contra la **nómina del banco en PDF**, cruzando por RUT y monto exacto.
+- Solo los registros cuya referencia dice **Pagado** pueden cambiar de estado; rechazos, faltantes y montos que no coinciden quedan bloqueados con su motivo. Omitir la validación requiere confirmación.
+- Los rechazados por el banco aparecen en la caluga **Con problema**, con acceso directo a **Correos de datos bancarios** con esas solicitudes precargadas para volver a pedir los datos.
+- Esta validación ocurre en el navegador; el servidor aún no la exige.
+
+#### Estado en fecha con búsqueda histórica del servidor
+- En **Cierre Mensual** y **Solicitudes**, con «Estado en fecha» activo, cada página se consulta al servicio histórico del servidor (20 por página), en lugar de descargar todo el período.
+- Se muestra el estado que tenía cada solicitud al cierre de la fecha Hasta (hora de Chile) y la fecha del último movimiento.
+- Desde y Hasta son obligatorios; ante un error se muestra el motivo con opción de reintentar, sin volver al método antiguo.
+- En este modo la exportación queda pendiente de habilitación y la selección se limita a la página visible.
+
+#### Certificados de Cobertura masivos
+- El CSV solo exige la columna **publicId**; el resto de columnas son opcionales.
+- El **número de operación** es opcional en el CSV: si no viene, se toma de la solicitud; si falta en ambos, la fila se omite con su motivo.
+- El **sexo** se toma de la solicitud cuando está guardado; si falta, se puede informar M o F en el CSV, y si no existe en ninguna parte se avisa que la solicitud requiere ese dato.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.9**, sin modificar solicitudes, pagos ni reglas de negocio.
+
+### Versión 4.5.8 - 2026-11-25
+
+#### Visor de contraseña en el login
+- El campo **Contraseña** del login incorpora un **ojito** a la derecha que permite ver la contraseña escrita y volver a ocultarla con el mismo botón.
+- El botón alterna el campo entre texto y contraseña, informa su estado a lectores de pantalla (**Mostrar contraseña** / **Ocultar contraseña**) y es alcanzable con el teclado.
+- No altera la validación ni el envío del formulario: la contraseña se envía exactamente igual que antes.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.8**, sin modificar solicitudes, pagos ni reglas de negocio.
+
+### Versión 4.5.7 - 2026-11-19
+
+#### Autores del historial de solicitudes
+- El historial de estados en Solicitudes y Cierre Mensual muestra el **nombre del usuario** que realizó cada cambio cuando el backend lo informa (`byName`), en lugar del identificador interno.
+- Presentación según el contrato del backend: **nombre actual** (LOOKUP), **nombre guardado al actuar** (SNAPSHOT), **Sistema** solo con marcador confirmado, **Autor no registrado** y **Usuario no disponible** con el ID como referencia secundaria.
+- Los registros antiguos sin nombre conservan la presentación previa del identificador; el frontend no consulta el directorio de usuarios ni infiere identidades.
+- Verificado con datos simulados en computador y teléfono, temas claro y oscuro; pendiente comprobación con sesión real y backend desplegado.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.7**, sin modificar solicitudes, pagos ni reglas de negocio.
+
+### Versión 4.5.6 - 2026-11-16
+
+#### Compatibilidad y comprobaciones tras la actualización del backend
+- Los listados generales modificados por el backend (`/refund-requests` y `/refund-requests/admin`) no requieren ajustes en el frontend: Solicitudes conserva los servicios `listV2` y `search`, y Documentos subidos conserva su endpoint dedicado.
+- Las consultas capturadas después de iniciar sesión confirmaron respuestas HTTP **200** de `listV2`, indicadores del Dashboard, alianzas, usuarios de alianzas y contador de cambios bancarios. Esta comprobación no certifica todas las páginas ni todos los filtros.
+- Se ejecutaron **25 pruebas automáticas sin fallos** para contratos del Dashboard, filtros y paginación de Documentos subidos y avisos de la campana; estas pruebas no sustituyen la validación del backend desplegado.
+- Quedan pendientes las búsquedas y la paginación completa con sesión autorizada, incluida Documentos subidos de Call Center. El resumen de Alertas respondió HTTP 200, pero informó evaluación fallida y datos desactualizados, con última evaluación exitosa el **14/11/2026**; requiere revisión del backend.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.6**, sin modificar solicitudes, pagos ni reglas de negocio.
+
+### Versión 4.5.5 - 2026-11-15
+
+#### Call Center: Documentos subidos por revisar
+- Nueva pestaña **Documentos subidos**, junto a **Búsqueda general**, para encontrar solicitudes en **Documentos pendientes** con archivos cargados en un rango de fechas, reutilizando la grilla y el acceso al detalle existentes.
+- Integración autenticada con `GET /refund-requests/admin/call-center/document-uploads`: el servicio aplica los filtros antes de paginar, devuelve cada solicitud una sola vez y mantiene la **devolución mínima obligatoria** de Call Center. El frontend no aplica filtros de negocio adicionales sobre los resultados.
+- Búsqueda por **fecha de carga desde/hasta**, con accesos rápidos **Hoy**, **Ayer**, **Últimos 7 días** y **Semana actual**, y filtros por búsqueda, institución, tipo de documento, seguro y origen/alianza. Los filtros se conservan en la URL al navegar al detalle y regresar.
+- La grilla incorpora **Archivos en rango** y **Última carga en rango**, con orden por fecha de carga y paginación del servicio; las fechas se muestran en horario de Santiago.
+
+#### Contador semanal y aviso destacado
+- El contador de la pestaña informa **solicitudes**, no cantidad de archivos: solicitudes en Documentos pendientes con documentos cargados durante la **semana actual, de lunes a domingo, en horario de Santiago**, respetando la devolución mínima. Cada solicitud cuenta una sola vez.
+- El total semanal se consulta de forma independiente y **no cambia al buscar otro rango o aplicar otros filtros**; se muestra el período correspondiente para evitar confundirlo con el total de la búsqueda.
+- La pestaña destaca **Por revisar · Esta semana**, con icono de carga, contador visible y flecha de acceso. El contador utiliza un pulso sutil de hasta tres repeticiones cuando hay solicitudes y la pestaña no está activa, respetando la preferencia de movimiento reducido.
+- Se incorporan estados de carga, error y acceso denegado; las consultas están aisladas por sesión y filtros, y se limpian al cambiar la autenticación.
+
+#### Verificación y versión visible
+- La integración se comprobó con **27 pruebas** de fechas, filtros, contratos y errores, y navegación con respuestas simuladas en computador y teléfono; no se modificaron solicitudes reales. La validación con el servicio real sigue pendiente de una sesión autorizada.
+- Se actualizó la versión visible del login a **4.5.5**.
+
+### Versión 4.5.4 - 2026-11-13
+
+#### Corrección de cédula legalizada en cartas de corte
+- Se corrigió la carga del adjunto en el dominio de producción **backoffice.info-tedevuelvo.cl**, donde la ruta relativa del recurso devolvía 404 y la cédula no aparecía en la vista previa ni en el PDF.
+- **Solicitudes**, **Cierre Mensual** y **Procesos Masivos** utilizan el mismo resolutor versionado del adjunto, con una URL absoluta al origen de publicación de Lovable y carga anónima CORS para incorporar la imagen en el PDF.
+- Se verificó la carga de la cédula en la vista previa y su inclusión en una carta de prueba. La corrección requiere desplegar esta versión en el dominio de producción; las cartas ya almacenadas deben generarse y subirse nuevamente.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.4**.
+
+### Versión 4.5.3 - 2026-11-13
+
+#### Sistema de Alertas operativas
+- Nueva pestaña **Alertas operativas** dentro de **Operación**, independiente del Dashboard y sus reportes. El acceso respeta los roles y permisos del usuario; la configuración está reservada a Administración.
+- Integración con los servicios `backoffice-alerts` para resumen, listado paginado, detalle, evidencia, historial, configuración y acciones de revisión. La detección y las autorizaciones permanecen a cargo del backend; las consultas comparten un corte de datos aislado por sesión y permisos, renovado cuando corresponde.
+- Se incorporan cuatro tipos de alerta: **Un RUT con cuentas distintas**, **Volumen mensual de pagos por RUT**, **Una cuenta con distintos RUT** y **Cambios de cuenta cercanos al pago**. Administración puede configurar su activación, prioridad y parámetros; no se activan reglas automáticamente desde el frontend.
+- La regla de volumen mensual puede detectar un caso por cantidad de solicitudes pagadas o por monto mensual, sin exigir ambas condiciones. Los umbrales y ventanas utilizados son los configurados en el servicio, no valores fijos del navegador.
+
+#### Análisis y revisión de casos
+- Nuevo **Panorama de alertas**, con conteos por estado de revisión, distribución porcentual por tipo y prioridades de detección. Los porcentajes usan el total de casos sin cerrar del resumen filtrado, no los registros de la página; no representan por sí solos condiciones activas confirmadas.
+- Bandeja simplificada con filtros y diagnósticos secundarios desplegables; las advertencias de actualización y calidad de datos permanecen visibles.
+- **Sigue presente** queda preseleccionado en **Situación detectada** al entrar y al restablecer los filtros. Se distinguen también los casos que ya no cumplen y los resultados no confirmados que informa el servicio.
+- La situación se presenta mediante `conditionStatus`, sin interpretar `conditionActive` por sí solo. El detalle separa la versión y prioridad de la detección histórica de la regla vigente y la última evaluación aplicada.
+- **Ver caso** abre los antecedentes sin asignar la alerta. **Tomar caso** inicia la revisión; se incorporan reasignación, comentarios, resolución e historial según los permisos del servicio.
+- La reasignación muestra únicamente usuarios activos de **Administración** y **Operaciones**, consultados por rol antes de paginar para evitar listas vacías o la inclusión de clientes.
+- El detalle destaca **¿Qué originó esta alerta?**, mostrando el motivo entregado por el servidor y orientación según la regla, sin inventar qué campo produjo la detección.
+- Estados, bancos y tipos de cuenta se presentan con etiquetas en español y cuentas enmascaradas. No se infiere igualdad de cuentas por sus terminaciones ni se muestran datos actuales que el servicio no entrega; se conserva la evidencia histórica disponible.
+- Una alerta que deja de cumplir los criterios no se elimina ni se resuelve automáticamente: su situación detectada y su estado de revisión son independientes.
+
+#### Evaluación manual de alertas
+- Botón **Evaluar ahora**, exclusivo de Administración, con confirmación que advierte que el proceso puede ser lento y recomienda ejecutarlo fuera del horario operativo.
+- Inicio asíncrono con clave de idempotencia, recuperación de ejecuciones al volver a la pantalla y seguimiento del avance y resultado según el ritmo indicado por el servidor. No se reintenta automáticamente la petición de inicio.
+- Solo se conserva la solicitud pendiente y su clave por proyecto y usuario para recuperar un inicio incierto; el corte de alertas se renueva después del éxito global. El servicio controla las ejecuciones simultáneas y el resultado definitivo.
+- Se corrigió la estabilidad de la vista durante actualizaciones en caliente para evitar estados incompatibles en el seguimiento de la evaluación.
+
+#### Campana de notificaciones
+- La campana informa las alertas **Pendientes** a usuarios con acceso y, por separado, las alertas **En revisión asignadas al usuario conectado**, conservando los avisos de cambios bancarios para Administración.
+- Ambos conteos incluyen únicamente la situación **Sigue presente** y se consultan cada minuto. Los enlaces abren la pestaña de Alertas operativas con los mismos filtros; las alertas asignadas a otros usuarios no se incluyen en el aviso personal.
+
+#### Directorio de entidades financieras
+- Directorio administrativo de entidades financieras y correos en **Ajustes → Entidades financieras**, con consulta, creación, edición y eliminación, independiente de la calculadora y los envíos bancarios.
+- Acceso condicionado al rol ADMIN entregado por el backend, incluyendo respuestas con un objeto `role` en lugar de un arreglo `roles`. La antigua dirección independiente redirige a la pestaña de Ajustes para conservar los enlaces existentes.
+
+#### Carta de corte: cédula legalizada actualizada
+- Se incorporó la cédula legalizada del archivo **Documento_escaneado.pdf**, con certificación notarial del **12 de noviembre de 2026**, reemplazando el adjunto antiguo en la vista previa y generación de cartas de corte de **Solicitudes**, **Cierre Mensual** y **Procesos Masivos**.
+- Todos los generadores referencian la misma copia versionada del documento, alojada como recurso CDN. Se conservan las dos caras de la cédula, la certificación y los otros anexos de la carta.
+- El cambio aplica a cartas nuevas; una carta previamente almacenada debe generarse y subirse nuevamente a la carpeta del cliente, confirmando el reemplazo.
+
+#### Verificación y versión visible
+- Se ejecutaron pruebas de contratos, filtros, porcentajes, permisos, responsables, evaluación manual y notificaciones; las comprobaciones de las pantallas protegidas usaron respuestas simuladas, sin ejecutar evaluaciones ni modificar solicitudes reales.
+- Se generó una carta de prueba y se revisó visualmente su página 2: cédula actualizada completa, sello del 12 NOV 2026 y sin recortes. La verificación autenticada de sustitución de cartas y de los flujos de alertas con el servicio real sigue pendiente de acceso autorizado.
+- Se actualizó la versión visible del login a **4.5.3**.
+
+### Versión 4.5.2 - 2026-10-31
+
+#### Solicitud masiva de datos bancarios
+- Nueva pestaña en **Procesos Masivos** para seleccionar solicitudes en **Pago programado**, revisar los destinatarios y confirmar el envío de correos usando el mismo servicio del envío individual.
+- Selección individual, por página o mediante **Seleccionar todas**, que reúne todas las páginas del filtro actual y excluye solicitudes sin correo válido o monto aprobado. Si falla la carga de una página, no se aplica una selección parcial.
+- El nombre y el identificador de cada solicitud permiten abrir su detalle en una nueva pestaña, conservando la selección del lote.
+- Antes de cada envío se consulta nuevamente la solicitud; los correos se procesan secuencialmente, sin cambiar estados ni reintentar automáticamente.
+- Los casos ya procesados muestran una advertencia y permiten continuar; los errores reales detienen el lote. Un fallo en la consulta previa no se registra como intento de envío.
+- Se utiliza el identificador público para consultar el detalle y enviar el correo. La respuesta del servicio no certifica la recepción en la bandeja del cliente.
+- Se aprobaron 13 pruebas y se verificó la selección entre páginas, la apertura del detalle y la limpieza de selección con respuestas simuladas, sin enviar correos ni modificar solicitudes reales.
+
+#### Desplazamiento de listados
+- Solicitudes, Cierre Mensual y Call Center incorporan una barra superior siempre visible para desplazarse horizontalmente y acceder a todas las columnas, sin ensanchar la página ni cambiar las tarjetas móviles.
+
+#### Versión visible
+- Se actualizó la versión del login a **4.5.2**.
 
 ### Versión 4.5.1 - 2026-10-30
 

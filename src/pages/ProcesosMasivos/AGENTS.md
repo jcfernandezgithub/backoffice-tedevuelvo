@@ -1,0 +1,4 @@
+# Procesos masivos rules
+- Certificate CSV uploads decode raw bytes as strict UTF-8, BOM-marked UTF-16 or legacy Windows-1252 and normalize NFC before parsing; reject existing replacement characters rather than guessing lost letters, because File.text silently corrupts Excel accents. Example downloads include a UTF-8 BOM for Excel.
+- Bulk payments (carga_tdv) validate against the bank payroll PDF by default (pdfjs in browser, RUT + exact amount, each record used once); only REFERENCIA «Pagado» is payable and skipping the payroll needs explicit confirmation, because a rejected transfer must never be marked Pagada. Client-side safeguard only.
+- Bank-rejected rows count as «Con problema»; the card presets them in the bank-data email wizard (re-checked before each send), and the Pagos tab stays mounted so its review survives the switch.

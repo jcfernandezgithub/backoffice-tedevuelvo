@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf'
 import firmaImg from '@/assets/firma-cng.jpeg'
-import corteCedulaImg from '@/assets/corte-cedula-legalizada.jpg'
+import { corteCedulaImg } from '@/lib/corteIdentityAttachment'
 import corteNotarialImg from '@/assets/corte-certificado-notarial.jpg'
 import corteConservadorImg from '@/assets/corte-certificado-conservador.jpg'
 import { refundAdminApi } from '@/services/refundAdminApi'
@@ -223,6 +223,7 @@ export function generateGenericCorteBlob(
 function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image()
+    img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
     img.onerror = () => resolve(null)
     img.src = src

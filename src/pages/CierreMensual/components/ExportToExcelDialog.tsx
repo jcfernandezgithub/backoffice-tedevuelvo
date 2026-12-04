@@ -44,11 +44,12 @@ interface ExportToExcelDialogProps {
   allPagesRefunds?: RefundRequest[]
 }
 
-function prepareExcelData(
+export function prepareExcelData(
   refunds: RefundRequest[],
   partnerNameMap: Record<string, string>,
   gestorNameMap: Record<string, string>,
-  mandateStatuses: Record<string, any>
+  mandateStatuses: Record<string, any>,
+  options: { historical?: boolean } = {}
 ) {
   const roundExcelNumber = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000
   const formatExcelAmount = (value: number | string) => {
@@ -161,7 +162,14 @@ function prepareExcelData(
       'Fecha de Nacimiento': fechaNacimiento,
       
       // === ESTADO Y GESTIÓN ===
-      'Estado': statusLabels[refund.status as RefundStatus] || refund.status,
+      ...(options.historical
+        ? {
+            'Estado': refund.statusAtDate
+              ? statusLabels[refund.statusAtDate as RefundStatus] || refund.statusAtDate
+              : 'No determinado',
+            'Estado actual': statusLabels[(refund.currentStatus ?? refund.status) as RefundStatus] || refund.currentStatus || refund.status,
+          }
+        : { 'Estado': statusLabels[refund.status as RefundStatus] || refund.status }),
       'Mandato': mandatoFirmado,
       'Origen': origen,
       'Gestor': gestor,
@@ -245,9 +253,17 @@ export function ExportToExcelDialog({
   const hasSelection = selectionSize > 0
   const exportCount = hasSelection ? selectionSize : totalCount
   
-  console.log('[ExportDialog] selectedRefunds.size:', selectionSize, 'totalCount:', totalCount, 'exportCount:', exportCount)
 
   const handleExport = async () => {
+    if (historicalStatusMode) {
+      toast({
+        title: 'Exportación no disponible',
+        description: 'Exportación del cierre histórico pendiente de habilitación',
+        variant: 'destructive',
+      })
+      return
+    }
+
     try {
       let dataToExport: RefundRequest[]
       let exportResult: ExportAllResult | null = null

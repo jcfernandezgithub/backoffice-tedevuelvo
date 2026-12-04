@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/authService'
 import jsPDF from 'jspdf'
 import firmaImg from '@/assets/firma-cng.jpeg'
-import corteCedulaImg from '@/assets/corte-cedula-legalizada.jpg'
+import { corteCedulaImg } from '@/lib/corteIdentityAttachment'
 import corteNotarialImg from '@/assets/corte-certificado-notarial.jpg'
 import corteConservadorImg from '@/assets/corte-certificado-conservador.jpg'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -319,6 +319,7 @@ async function generateCortePdfBlob(
   const addImagePage = (imgSrc: string, altText: string): Promise<void> => {
     return new Promise((resolve) => {
       const img = new Image()
+      img.crossOrigin = 'anonymous'
       img.onload = () => {
         doc.addPage()
         const imgRatio = img.width / img.height
@@ -413,6 +414,7 @@ async function generateSantanderCortePdfBlob(
   const addImagePage = (imgSrc: string, altText: string): Promise<void> => {
     return new Promise((resolve) => {
       const img = new Image()
+      img.crossOrigin = 'anonymous'
       img.onload = () => {
         doc.addPage()
         const imgRatio = img.width / img.height

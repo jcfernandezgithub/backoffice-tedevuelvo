@@ -25,10 +25,33 @@ export interface DashboardSummary {
   meta: DashboardMeta
 }
 export type DashboardInsurance = 'DESGRAVAMEN' | 'CESANTIA' | 'AMBOS' | 'UNKNOWN'
+export const CALL_CENTER_BREAKDOWN_CONTRACT = 'call-center-breakdown-v1'
+export interface DashboardCallCenterMetrics {
+  managedRequests: number
+  estimatedPremiumsCLP: number
+  averageTicketCLP: number
+  sharePct: number
+}
+export interface DashboardCallCenterUser extends DashboardCallCenterMetrics {
+  userId: string | null
+  name: string | null
+  email: string | null
+  active: boolean | null
+}
+export interface DashboardCallCenterGroup extends DashboardCallCenterMetrics {
+  key: string
+  label: string
+  byUser: DashboardCallCenterUser[]
+}
+export interface DashboardCallCenterMeta extends DashboardMeta {
+  contractVersion?: string
+  authorPolicy?: string
+}
 export interface DashboardCallCenterSummary {
   totals: { managedRequests: number; estimatedPremiumsCLP: number; averageTicketCLP: number }
   byInsurance: { insurance: DashboardInsurance; managedRequests: number; estimatedPremiumsCLP: number; averageTicketCLP: number; sharePct: number }[]
-  meta: DashboardMeta
+  byCallCenter?: DashboardCallCenterGroup[]
+  meta: DashboardCallCenterMeta
 }
 export interface DashboardRequestsSeries {
   granularity: DashboardGranularity; totalRequests: number
@@ -83,6 +106,13 @@ export function dashboardQueryString(endpoint: DashboardEndpoint, range: Dashboa
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const numbers = (v: unknown, keys: string[]) => object(v) && keys.every(key => typeof v[key] === 'number' && Number.isFinite(v[key]))
 const statuses = ['DATOS_SIN_SIMULACION', 'SIMULATED', 'REQUESTED', 'QUALIFYING', 'DOCS_PENDING', 'DOCS_RECEIVED', 'SUBMITTED', 'APPROVED', 'REJECTED', 'PAYMENT_SCHEDULED', 'PAID', 'CANCELED']
+const metricKeys = ['managedRequests', 'estimatedPremiumsCLP', 'averageTicketCLP', 'sharePct']
+const nullableString = (value: unknown) => value === null || typeof value === 'string'
+const validCallCenterBreakdown = (value: unknown) => Array.isArray(value) && value.every(group =>
+  object(group) && typeof group.key === 'string' && typeof group.label === 'string' && numbers(group, metricKeys) &&
+  Array.isArray(group.byUser) && group.byUser.every(user => object(user) && nullableString(user.userId) &&
+    nullableString(user.name) && nullableString(user.email) &&
+    (user.active === null || typeof user.active === 'boolean') && numbers(user, metricKeys)))
 
 /** Reject partial/incompatible bodies rather than presenting absent metrics as zero. */
 export function validateDashboardResponse(endpoint: DashboardEndpoint, body: unknown): void {
@@ -95,6 +125,9 @@ export function validateDashboardResponse(endpoint: DashboardEndpoint, body: unk
         break
       case 'call-center-summary':
         valid = valid && numbers(body.totals, ['managedRequests', 'estimatedPremiumsCLP', 'averageTicketCLP']) && Array.isArray(body.byInsurance) && body.byInsurance.length === 4 && body.byInsurance.every((g, i) => object(g) && g.insurance === ['DESGRAVAMEN', 'CESANTIA', 'AMBOS', 'UNKNOWN'][i] && numbers(g, ['managedRequests', 'estimatedPremiumsCLP', 'averageTicketCLP', 'sharePct']))
+        if (meta?.contractVersion === CALL_CENTER_BREAKDOWN_CONTRACT && body.byCallCenter !== undefined) {
+          valid = valid && validCallCenterBreakdown(body.byCallCenter)
+        }
         break
       case 'status-distribution':
         valid = valid && numbers(body, ['totalRequests']) && Array.isArray(body.items) && body.items.every(g => object(g) && typeof g.status === 'string' && typeof g.label === 'string' && numbers(g, ['count', 'percentage']))
@@ -125,6 +158,8 @@ export function createDashboardClient(options: { apiBaseUrl?: string; fetchAuthe
 }
 
 const insuranceLabels: Record<DashboardInsurance, string> = { DESGRAVAMEN: 'Desgravamen', CESANTIA: 'Cesantía', AMBOS: 'Ambos seguros', UNKNOWN: 'Sin tipo confirmado' }
+export const adaptCallCenterGroups = (data?: DashboardCallCenterSummary): DashboardCallCenterGroup[] | null =>
+  data?.meta.contractVersion === CALL_CENTER_BREAKDOWN_CONTRACT && Array.isArray(data.byCallCenter) ? data.byCallCenter : null
 export const adaptInsuranceGroups = (data: DashboardCallCenterSummary) => data.byInsurance.map(g => ({ key: g.insurance.toLowerCase(), label: insuranceLabels[g.insurance], count: g.managedRequests, premiums: g.estimatedPremiumsCLP, ticket: g.averageTicketCLP, sharePct: g.sharePct }))
 export const adaptCountSeries = (data: DashboardRequestsSeries | DashboardManagedSeries) => data.series.map(p => ({ bucket: p.bucket, value: p.count }))
 export const adaptPaymentSeries = (data: DashboardPaymentsSeries) => data.series.map(p => ({ bucket: p.bucket, monto: p.amountCLP }))

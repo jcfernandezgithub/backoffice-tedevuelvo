@@ -4,6 +4,7 @@ import { useBackofficeDashboard } from '@/hooks/useBackofficeDashboard'
 import { DashboardBlock } from '@/components/DashboardBlock'
 import { adaptCountSeries, adaptPaymentSeries, adaptInsuranceGroups, type DashboardChart, type DashboardGranularity } from '@/services/backofficeDashboardApi'
 import { CallCenterInsuranceBreakdown } from '@/components/CallCenterInsuranceBreakdown'
+import { CallCenterCompanyBreakdown } from '@/components/CallCenterCompanyBreakdown'
 import { DashboardComparison } from '@/components/DashboardComparison'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -434,6 +435,7 @@ export default function Dashboard() {
             groups={callCenterInsuranceGroups}
             comparison={cmpCallCenter ? Object.fromEntries(cmpInsuranceGroups.map(g => [g.key, { count: g.count, premiums: g.premiums, ticket: g.ticket }])) : undefined}
           />
+          <CallCenterCompanyBreakdown data={callCenter} comparison={cmpCallCenter} />
         </section>
         </DashboardBlock>
         <DashboardBlock query={blocks.summary}>

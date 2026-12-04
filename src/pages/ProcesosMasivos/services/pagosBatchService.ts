@@ -1,6 +1,7 @@
 import { refundAdminApi } from '@/services/refundAdminApi'
 import type { RefundRequest } from '@/types/refund'
 import { batchStatusNote } from './batchStatusNote'
+import type { BankCheck } from './bankPayrollRules'
 
 // ──────────────────────────────────────────────────────
 // Carga masiva de pagos: archivo "carga_tdv_*.csv" generado
@@ -27,6 +28,8 @@ export interface ResolvedRow extends CargaTdvRow {
   refund?: RefundRequest
   currentStatus?: string
   realAmount?: number
+  /** Resultado del cruce con la nómina del banco (ausente si se procesa sin nómina). */
+  bankCheck?: BankCheck
 }
 
 export type ResultStatus = 'success' | 'skipped' | 'error'
@@ -40,6 +43,7 @@ export interface PaidResult {
   monto: number
   status: ResultStatus
   reason: string
+  bankCheck?: string
 }
 
 // ── CSV parsing ───────────────────────────────────────
@@ -206,7 +210,14 @@ export async function resolveRow(row: CargaTdvRow): Promise<ResolvedRow> {
   }
 }
 
-export async function markRowAsPaid(row: ResolvedRow): Promise<PaidResult> {
+/** Una fila se puede pagar si está en Pago programado y, cuando se valida con nómina, el banco la confirma. */
+export function isPayable(row: ResolvedRow, requirePayroll: boolean): boolean {
+  if (row.rowStatus !== 'ready') return false
+  if (!requirePayroll) return true
+  return row.bankCheck?.status === 'paid'
+}
+
+export async function markRowAsPaid(row: ResolvedRow, payrollLabel?: string): Promise<PaidResult> {
   const base = {
     lineNumber: row.lineNumber,
     refundId: row.refundId,
@@ -214,13 +225,18 @@ export async function markRowAsPaid(row: ResolvedRow): Promise<PaidResult> {
     fullName: row.fullName || row.refund?.fullName || '',
     rut: row.rut || row.refund?.rut || '',
     monto: row.monto,
+    bankCheck: row.bankCheck ? row.bankCheck.label : 'Sin validar con nómina',
   }
   try {
     const target = row.refund?.publicId || row.refundId
     await refundAdminApi.updateStatus(target, {
       status: 'paid' as any,
       force: true,
-      note: batchStatusNote('Pago de devoluciones desde CSV'),
+      note: batchStatusNote(
+        payrollLabel
+          ? `Pago de devoluciones desde CSV validado con nómina del banco ${payrollLabel}`
+          : 'Pago de devoluciones desde CSV',
+      ),
       ...(row.monto > 0 ? { realAmount: Math.round(row.monto) } : {}),
     })
     return { ...base, status: 'success', reason: 'Estado actualizado a Pagada.' }
@@ -230,11 +246,11 @@ export async function markRowAsPaid(row: ResolvedRow): Promise<PaidResult> {
 }
 
 export function buildPagosSummaryCsv(results: PaidResult[]): string {
-  const headers = ['Linea', 'ID Solicitud', 'publicId', 'Nombre Cliente', 'RUT', 'Monto Devolucion', 'Resultado', 'Detalle']
+  const headers = ['Linea', 'ID Solicitud', 'publicId', 'Nombre Cliente', 'RUT', 'Monto Devolucion', 'Validacion banco', 'Resultado', 'Detalle']
   const lines = [headers.join(';')]
   results.forEach(r => {
     lines.push([
-      r.lineNumber, r.refundId, r.publicId || '', r.fullName, r.rut, r.monto,
+      r.lineNumber, r.refundId, r.publicId || '', r.fullName, r.rut, r.monto, r.bankCheck || '',
       r.status === 'success' ? 'Pagada' : r.status === 'skipped' ? 'Omitida' : 'Error',
       r.reason,
     ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'))

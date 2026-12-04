@@ -1,6 +1,7 @@
 import { Usuario, Rol } from "@/types/domain"
 import { load, save } from "./storage"
 import { legacyApiBaseUrl } from './apiConfig'
+import { financialContactRolesFromBackend } from '@/lib/financialInstitutionContacts'
 
 const AUTH_KEY = "td_auth_user"
 const ACCESS_TOKEN_KEY = "td_access_token"
@@ -22,6 +23,8 @@ interface LoginResponse {
       pages?: string[]
     } | string
     pages?: string[]
+    partnerId?: string | null
+    partnerUserId?: string | null
   }
   accessToken: string
   refreshToken: string
@@ -132,9 +135,12 @@ export const authService = {
       nombre: data.user.fullName,
       email: data.user.email,
       rol: mappedRole,
+      roles: financialContactRolesFromBackend(data.user) ?? [],
       rolNombre: extractRoleName(data.user, mappedRole),
       activo: true,
       pages: extractPages(data),
+      partnerId: data.user.partnerId,
+      partnerUserId: data.user.partnerUserId,
     }
 
     save(AUTH_KEY, user)
@@ -187,6 +193,7 @@ export const authService = {
       nombre: data.user?.fullName ?? user.nombre,
       email: data.user?.email ?? user.email,
       rol: mappedRole,
+      roles: financialContactRolesFromBackend(data.user) ?? (user.roles ?? []),
       rolNombre: rolesFromResponse.length
         ? extractRoleName(data.user, mappedRole)
         : (user.rolNombre ?? ROLE_LABELS[user.rol]),
@@ -194,6 +201,8 @@ export const authService = {
       // Si el backend informa pages (incluso vacío), esa es la verdad: así los
       // permisos revocados se reflejan sin necesidad de volver a iniciar sesión.
       pages: pagesFromResponse ?? (user.pages ?? []),
+      partnerId: data.user.partnerId === undefined ? user.partnerId : data.user.partnerId,
+      partnerUserId: data.user.partnerUserId === undefined ? user.partnerUserId : data.user.partnerUserId,
 
     }
 

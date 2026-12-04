@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -6,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/state/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
-import { Mail, Lock, ArrowRight } from 'lucide-react'
+import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import logoTedevuelvo from '@/assets/logo-tedevuelvo.png'
 import { firstAllowedRoute } from '@/lib/pageAccess'
 import { authService } from '@/services/authService'
@@ -22,6 +23,7 @@ export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const [showPassword, setShowPassword] = useState(false)
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
@@ -146,13 +148,22 @@ export default function Login() {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                   <Input 
                     id="password" 
-                    type="password" 
+                    type={showPassword ? 'text' : 'password'} 
                     autoComplete="current-password" 
                     placeholder="••••••••"
-                    className="pl-10 h-12 bg-muted/50 border-border focus:bg-background transition-colors"
+                    className="pl-10 pr-11 h-12 bg-muted/50 border-border focus:bg-background transition-colors"
                     {...register('password')} 
                     aria-invalid={!!errors.password} 
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    aria-pressed={showPassword}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
                 </div>
                 {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
               </div>
@@ -170,7 +181,7 @@ export default function Login() {
 
             <div className="mt-5 pt-4 border-t border-border text-center">
               <p className="text-xs text-muted-foreground">
-              Versión 4.5.1 • © {new Date().getFullYear()} Te devuelvo
+              Versión 4.6.0 • © {new Date().getFullYear()} Te devuelvo
               </p>
             </div>
           </div>

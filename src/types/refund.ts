@@ -18,6 +18,9 @@ export interface StatusHistoryEntry {
   to: RefundStatus
   note?: string
   by?: string
+  byName?: string | null
+  byType?: 'USER' | 'SYSTEM' | 'UNKNOWN'
+  byResolution?: 'SNAPSHOT' | 'LOOKUP' | 'UNAVAILABLE' | 'NOT_RECORDED' | 'SYSTEM'
   realAmount?: number
 }
 
@@ -28,9 +31,15 @@ export interface BankInfo {
 }
 
 export interface RefundRequest {
+  documentUploads?: { countInRange: number; lastUploadedAtInRange: string; kindsInRange: string[] }
   id: string
   publicId: string
   status: RefundStatus
+  currentStatus?: RefundStatus
+  statusAtDate?: RefundStatus | null
+  statusAtDateAt?: string | null
+  statusAtDateResolution?: 'HISTORY' | 'UNKNOWN'
+  statusChangedSinceDate?: boolean | null
   statusHistory: StatusHistoryEntry[]
   fullName: string
   email: string
@@ -103,6 +112,22 @@ export interface AdminListResponse {
   hasNext?: boolean
   hasPrev?: boolean
   items: RefundRequest[]
+}
+
+export interface HistoricalSearchMetadata {
+  version: 'refund-status-history-v1'
+  mode: 'PERIOD_MOVEMENTS'
+  timezone: 'America/Santiago'
+  from: string
+  to: string
+  cutoffExclusive: string
+  unknownStatusCount: number
+  otherFields: 'CURRENT'
+  durationMs?: number
+}
+
+export interface HistoricalSearchResponse extends AdminListResponse {
+  historical: HistoricalSearchMetadata
 }
 
 export interface AdminUpdateStatusDto {
