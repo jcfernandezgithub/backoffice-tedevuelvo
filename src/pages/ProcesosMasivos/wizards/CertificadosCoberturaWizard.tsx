@@ -12,6 +12,7 @@ import {
   Loader2, RefreshCw, ExternalLink, FileDown, Play, Hash,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { decodeCertificateCsv } from '../services/certificateCsvEncoding'
 import {
   parseCsv, buildExampleCsv, processSingleRow, buildSummaryCsv, preloadFirmas,
   type CertificadoCsvRow, type CertificadoResult,
@@ -56,7 +57,13 @@ export default function CertificadosCoberturaWizard() {
 
   const handleFileSelected = async (file: File) => {
     setFileName(file.name); setParseError('')
-    const text = await file.text()
+    let text: string
+    try {
+      text = decodeCertificateCsv(await file.arrayBuffer())
+    } catch (error) {
+      setParseError(error instanceof Error ? error.message : 'No se pudo leer el archivo. Vuelve a exportarlo como CSV UTF-8.')
+      setCsvRows([]); setPhase('upload'); return
+    }
     const { rows, error } = parseCsv(text)
     if (error) { setParseError(error); setCsvRows([]); setPhase('upload'); return }
     if (rows.length === 0) {
@@ -70,7 +77,7 @@ export default function CertificadosCoberturaWizard() {
   }
 
   const handleDownloadExample = () => {
-    downloadBlob(new Blob([buildExampleCsv()], { type: 'text/csv;charset=utf-8' }), 'ejemplo_certificados_cobertura.csv')
+    downloadBlob(new Blob(['\uFEFF', buildExampleCsv()], { type: 'text/csv;charset=utf-8' }), 'ejemplo_certificados_cobertura.csv')
   }
 
   const startProcessing = async () => {

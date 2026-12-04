@@ -1,3 +1,7 @@
+# Certificados masivos · caracteres de planillas
+- [x] Leer CSV UTF-8, Windows-1252 y UTF-16 con BOM sin perder ñ ni tildes; rechazar caracteres ya dañados y descargar el ejemplo con BOM para Excel.
+- [x] Aprobar 20 pruebas de lectura/regresión y comprobar «Vicuña Mackenna» en los PDF de Banco de Chile, genérico y Chevrolet; página de notificación revisada visualmente sin caracteres extraños ni recortes, sin generar ni subir documentos reales.
+
 # Cierre Mensual · búsqueda histórica paginada
 - [x] Integrar search-historical con una consulta por página, filtros en servidor, estado al corte, timeout y cancelación, sin reconstrucción ni filtrado local.
 - [x] Limitar selección a la página visible y bloquear exportaciones históricas completas sin generar archivos parciales.
