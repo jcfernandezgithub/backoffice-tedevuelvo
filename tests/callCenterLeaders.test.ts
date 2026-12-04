@@ -18,3 +18,13 @@ describe('estrellas de mayor aporte', () => {
     expect(isRankableGroup('UNIDENTIFIED')).toBe(false)
   })
 })
+
+import { callCenterUserRows } from '@/lib/callCenterBreakdownExport'
+test('exportación incluye cada usuario con su call center', () => {
+  const g = { key: 'recoline.cl', label: 'Recoline', managedRequests: 3, estimatedPremiumsCLP: 300, averageTicketCLP: 100, sharePct: 50,
+    byUser: [{ userId: 'u1', name: 'Ana', email: 'ana@recoline.cl', active: true, managedRequests: 2, estimatedPremiumsCLP: 200, averageTicketCLP: 100, sharePct: 66.67 }] }
+  const rows = callCenterUserRows([g as never])
+  expect(rows).toHaveLength(1)
+  expect(rows[0]['Call center']).toBe('Recoline')
+  expect(rows[0]['Solicitudes gestionadas']).toBe(2)
+})

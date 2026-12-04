@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Building2, ChevronDown, CircleHelp, Star, Users } from 'lucide-react'
+import { Building2, ChevronDown, CircleHelp, Download, Star, Users } from 'lucide-react'
+import { exportCallCenterBreakdown } from '@/lib/callCenterBreakdownExport'
 import { CallCenterContributionChart } from '@/components/CallCenterContributionChart'
 import { groupColor, isRankableGroup, leaderFieldsFor, leadersOf, type LeaderMetric } from '@/lib/callCenterLeaders'
 import { Money } from '@/components/common/Money'
@@ -80,7 +81,12 @@ export function CallCenterCompanyBreakdown({ data, comparison }: {
             Primera gestión histórica. La empresa y los datos del autor corresponden al directorio actual. La cuenta compartida conserva su venta sin repartirla. Sin identificar conserva ventas sin autor resoluble o sin empresa configurada.
           </TooltipContent>
         </Tooltip>
-        <span className="ml-auto text-xs text-muted-foreground">Abre cada empresa para ver sus usuarios</span>
+        <span className="text-xs text-muted-foreground">Abre cada empresa para ver sus usuarios</span>
+        {groups.length > 0 && (
+          <Button variant="outline" size="sm" className="ml-auto gap-1.5" onClick={() => exportCallCenterBreakdown(groups, data?.meta.range)}>
+            <Download className="h-4 w-4" /> Exportar todo a Excel
+          </Button>
+        )}
       </div>
 
       {groups.length === 0 ? (
@@ -136,6 +142,12 @@ export function CallCenterCompanyBreakdown({ data, comparison }: {
                   {group.byUser.length === 0 ? (
                     <p className="p-3 text-sm text-muted-foreground">Este grupo no tiene usuarios para mostrar.</p>
                   ) : (
+                    <>
+                    <div className="mb-2 flex justify-end">
+                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportCallCenterBreakdown([group], data?.meta.range)}>
+                        <Download className="h-4 w-4" /> Exportar usuarios a Excel
+                      </Button>
+                    </div>
                     <Table horizontalScroll className="min-w-[900px]">
                       <TableHeader>
                         <TableRow>
@@ -176,6 +188,7 @@ export function CallCenterCompanyBreakdown({ data, comparison }: {
                         })}
                       </TableBody>
                     </Table>
+                    </>
                   )}
                 </CollapsibleContent>
               </Collapsible>
