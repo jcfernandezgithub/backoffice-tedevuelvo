@@ -1,3 +1,6 @@
+# Versión 4.5.10
+- [x] Actualizar README y login: exportación histórica completa en Cierre Mensual, corrección de ñ/tildes en CSV y botones de documentos para CALLCENTER.
+
 # Call Center · botones de documentos
 - [x] Habilitar certificados y Carta de Corte para el rol CALLCENTER desde la vista Call Center, conservando la excepción existente del correo y los demás roles, rutas y validaciones.
 - [x] Aprobar seis pruebas: CALLCENTER habilitado, cuatro roles sin ampliación y sesión ausente sin acceso; se conservan las validaciones de generación.

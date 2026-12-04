@@ -1,8 +1,31 @@
 # Welcome to your Lovable project
 
-## Versión 4.5.9
+## Versión 4.5.10
 
 ## Changelog
+
+### Versión 4.5.10 - 2026-12-04
+
+#### Exportación histórica completa en Cierre Mensual
+- Con **Estado en fecha** activo, el botón **Exportar todo el resultado filtrado** obtiene todas las solicitudes de la última búsqueda aplicada mediante una única consulta a `export-historical`, sin limitarse a la página visible.
+- Permite descargar el **Excel completo** y generar **Altas CIA Desgravamen y Cesantía**; el Excel muestra el estado al corte y el estado actual en columnas separadas.
+- Se muestran los filtros aplicados y las cantidades incluidas; si se filtra por un seguro, se deshabilita el archivo CIA del otro.
+- Los folios se asignan recién al confirmar Desgravamen, reutilizando los existentes. Respuestas incompletas, errores o folios faltantes bloquean la descarga para evitar archivos parciales.
+- La exportación permanece solo en memoria y se descarta al cambiar los filtros aplicados, desactivar Estado en fecha o salir de la pantalla; cambiar de página no la altera. Las exportaciones normales y las de Solicitudes mantienen su funcionamiento anterior.
+
+#### Certificados masivos: ñ y tildes en archivos CSV
+- Se corrigió la lectura de CSV de Excel para conservar **ñ, Ñ y tildes** en direcciones, comunas y beneficiarios, antes de generar el PDF.
+- Se aceptan archivos **UTF-8**, **Windows-1252** y **UTF-16 con BOM**, normalizando las letras compuestas; el CSV de ejemplo incluye BOM UTF-8 para facilitar su apertura en Excel.
+- Si el archivo ya contiene caracteres dañados, se solicita exportarlo nuevamente desde la planilla original, sin inventar las letras perdidas.
+- Se comprobó la dirección **Vicuña Mackenna** en los certificados de Banco de Chile, genérico y Chevrolet. Los documentos ya generados no se modifican automáticamente y deben regenerarse tras desplegar la corrección.
+
+#### Generación de documentos para usuarios CALLCENTER
+- En la vista **Call Center**, todos los usuarios con rol **CALLCENTER** pueden visualizar los botones de **Certificados de Cobertura** y **Carta de Corte**, sin depender del correo especial `admin@callcenter.cl`.
+- Se conserva la excepción existente de ese correo, las restricciones de los demás roles, los accesos a páginas y las validaciones de mandato y datos confirmados; la autorización del servidor no cambia.
+- Se aprobaron seis pruebas de visibilidad por rol y sesión; queda pendiente verificar la apertura con una sesión CALLCENTER real.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.5.10**.
 
 ### Versión 4.5.9 - 2026-12-03
 
