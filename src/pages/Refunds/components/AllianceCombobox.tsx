@@ -62,15 +62,15 @@ export function AllianceCombobox({ value, onChange, partners }: AllianceCombobox
               {partners.map(p => (
                 <CommandItem
                   key={p.id}
-                  value={p.id}
-                  keywords={[p.nombre]}
+                  value={String(p.id ?? '')}
+                  keywords={p.nombre ? [p.nombre] : []}
                   onSelect={() => {
                     onChange(p.id)
                     setOpen(false)
                   }}
                 >
                   <Check className={cn('mr-2 h-4 w-4', value === p.id ? 'opacity-100' : 'opacity-0')} />
-                  {p.nombre}
+                  {p.nombre || 'Alianza sin nombre'}
                 </CommandItem>
               ))}
             </CommandGroup>
