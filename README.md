@@ -1,8 +1,19 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.1
+## Versión 4.6.2
 
 ## Changelog
+
+### Versión 4.6.2 - 2026-12-16
+
+#### Actualización de vigencia de poderes en cartas de corte
+- Se reemplazó el anexo de vigencia de poderes utilizado en las cartas de corte por el certificado del Conservador de Bienes Raíces de Santiago con **carátula 26438882**, emitido el **23 de noviembre de 2026**.
+- El certificado anterior correspondía a la carátula **26083073**, emitida el 15 de septiembre de 2026.
+- La actualización se aplica de forma compartida a **Solicitudes**, **Cierre Mensual** y **Procesos Masivos**, manteniendo el enlace público autorizado para incorporar el anexo a las vistas previas y los PDF.
+- Se comprobó que el documento nuevo se visualiza completo y que las pruebas del proyecto pasan sin fallos. Las cartas generadas antes de publicar esta versión conservan el certificado anterior y deben regenerarse si requieren el documento vigente.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.6.2**.
 
 ### Versión 4.6.1 - 2026-12-04
 
