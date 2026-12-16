@@ -1,0 +1,1 @@
+- Call center breakdown colors/stars/chart come from src/lib/callCenterLeaders.ts; SHARED_ACCOUNT/UNIDENTIFIED stay neutral and win no stars, ties give none, so presentation never alters server totals.

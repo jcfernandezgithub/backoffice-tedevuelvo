@@ -1,8 +1,41 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.0
+## Versión 4.6.2
 
 ## Changelog
+
+### Versión 4.6.2 - 2026-12-16
+
+#### Actualización de vigencia de poderes en cartas de corte
+- Se reemplazó el anexo de vigencia de poderes utilizado en las cartas de corte por el certificado del Conservador de Bienes Raíces de Santiago con **carátula 26438882**, emitido el **23 de noviembre de 2026**.
+- El certificado anterior correspondía a la carátula **26083073**, emitida el 15 de septiembre de 2026.
+- La actualización se aplica de forma compartida a **Solicitudes**, **Cierre Mensual** y **Procesos Masivos**, manteniendo el enlace público autorizado para incorporar el anexo a las vistas previas y los PDF.
+- Se comprobó que el documento nuevo se visualiza completo y que las pruebas del proyecto pasan sin fallos. Las cartas generadas antes de publicar esta versión conservan el certificado anterior y deben regenerarse si requieren el documento vigente.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.6.2**.
+
+### Versión 4.6.1 - 2026-12-04
+
+#### Dashboard: desglose por call center más claro y accionable
+- **Un color por empresa:** cada call center tiene su propio color en el borde, el encabezado y el ícono de la tarjeta, para distinguirlas de un vistazo. La cuenta compartida `admin@callcenter.cl` y el grupo **Sin identificar** quedan en gris y no compiten por los reconocimientos.
+- **Reconocimientos al que más aporta:** la tarjeta del call center líder muestra una etiqueta con estrella según el indicador elegido (**⭐ Más primas**, **⭐ Mejor ticket promedio** o **⭐ Más solicitudes**).
+- **Gráfico «¿Quién aporta más?»:** ranking horizontal donde cada fila muestra el nombre completo sin cortes, su posición, el valor exacto y el **% del total**, con una barra de color debajo. Puede verse **por call center** o **por usuario** (los 10 primeros, con el call center al que pertenece cada uno) y medirse por **primas**, **ticket promedio** o **solicitudes**.
+- **Gráfico ocultable:** el botón **Ocultar gráfico** / **Ver gráfico** lo pliega o despliega, y la pantalla recuerda la elección para la próxima visita.
+- **Exportación a Excel:** al abrir los usuarios de un call center aparece **Exportar usuarios a Excel** (solo ese call center) y arriba del desglose **Exportar todo a Excel**, que descarga un archivo con un resumen por call center, una hoja con todos los usuarios y una hoja por cada call center. Cada hoja trae estado, solicitudes, primas, ticket promedio y participación, con formato de pesos y porcentajes.
+- Se aprobaron las pruebas de líderes, gráfico y exportación; queda pendiente revisar el gráfico y descargar un Excel con datos reales tras publicar.
+
+#### Call Center: Carta de Corte y certificados también para ADMIN
+- En la vista Call Center de una solicitud, los usuarios con rol **ADMIN** ven ahora los botones **Carta de Corte** y **Certificados de Cobertura**, igual que los usuarios **CALLCENTER**.
+- Los demás roles mantienen sus permisos anteriores en esa pantalla; un administrador sigue teniendo además los mismos botones en el detalle desde **Solicitudes** y **Cierre Mensual**.
+- Se aprobaron las pruebas de roles permitidos, roles excluidos y sesión ausente; queda pendiente confirmarlo con una sesión real.
+
+#### Alianzas: búsqueda de usuarios más cómoda
+- Al escribir en el filtro de usuarios de una alianza, la búsqueda espera **medio segundo** desde que se deja de escribir, en lugar de buscar con cada letra.
+- Presionar **Enter** busca de inmediato, y limpiar los filtros también vacía el campo.
+
+#### Versión visible
+- Se actualizó la versión visible del login a **4.6.1**.
 
 ### Versión 4.6.0 - 2026-12-04
 

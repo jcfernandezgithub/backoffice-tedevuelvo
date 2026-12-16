@@ -44,6 +44,13 @@ All colors MUST be HSL.
     --callcenter: 166 76% 97%;
     --callcenter-border: 168 84% 78%;
     --callcenter-foreground: 175 77% 26%;
+    --cc-1: 221 83% 53%;
+    --cc-2: 262 70% 55%;
+    --cc-3: 24 90% 50%;
+    --cc-4: 330 75% 50%;
+    --cc-5: 199 89% 40%;
+    --cc-neutral: 215 14% 55%;
+    --cc-star: 43 96% 48%;
 
     --sidebar-background: 220 16% 98%;
     --sidebar-foreground: 220 15% 20%;
@@ -63,6 +70,13 @@ All colors MUST be HSL.
     --callcenter: 176 55% 10%;
     --callcenter-border: 176 69% 22%;
     --callcenter-foreground: 171 77% 64%;
+    --cc-1: 217 91% 65%;
+    --cc-2: 263 80% 72%;
+    --cc-3: 27 95% 62%;
+    --cc-4: 330 80% 68%;
+    --cc-5: 199 89% 60%;
+    --cc-neutral: 215 14% 62%;
+    --cc-star: 45 96% 58%;
     --background: 222.2 84% 5%;
     --foreground: 210 40% 98%;
 

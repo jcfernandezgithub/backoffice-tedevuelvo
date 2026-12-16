@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +24,23 @@ export function AllianceUserFilters({
   onClear
 }: AllianceUserFiltersProps) {
   const [localFilters, setLocalFilters] = useState<Filters>(filters);
+  const [searchText, setSearchText] = useState(filters.search || '');
+  const latestFilters = useRef(filters);
+  latestFilters.current = filters;
+
+  // Sync when search is cleared/changed externally (e.g. "Limpiar")
+  useEffect(() => {
+    setSearchText(filters.search || '');
+  }, [filters.search]);
+
+  // Debounce: only search after the user stops typing
+  useEffect(() => {
+    if (searchText === (latestFilters.current.search || '')) return;
+    const t = setTimeout(() => {
+      onFiltersChange({ ...latestFilters.current, search: searchText });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const roles = [
     { value: 'ALIANZA_ADMIN', label: 'Administrador' },
@@ -86,8 +103,11 @@ export function AllianceUserFilters({
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Buscar por nombre, email o teléfono"
-          value={filters.search || ''}
-          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onFiltersChange({ ...filters, search: searchText });
+          }}
           className="pl-10"
         />
       </div>

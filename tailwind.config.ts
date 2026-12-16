@@ -19,6 +19,7 @@ export default {
 		},
 		extend: {
 			colors: {
+				'cc-star': 'hsl(var(--cc-star))',
 				callcenter: {
 					DEFAULT: 'hsl(var(--callcenter))',
 					border: 'hsl(var(--callcenter-border))',
