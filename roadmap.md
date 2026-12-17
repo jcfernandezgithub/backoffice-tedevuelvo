@@ -1,3 +1,6 @@
+# Exportación CRM · solicitud backend
+- [x] Preparar una versión autónoma del README para que un agente de GPT implemente la metadata de exportación, con contrato exacto, reglas, pruebas y entregables; queda pendiente que backend la desarrolle y despliegue.
+
 # Dashboard · desglose de Call Center
 - [x] Integrar el contrato `call-center-breakdown-v1` sin consultas adicionales ni directorio de usuarios en el navegador.
 - [x] Mostrar tarjetas desplegables por empresa y usuarios, conservando cuenta compartida, inactivos y autores sin identificar.
