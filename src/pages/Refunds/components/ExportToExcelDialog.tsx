@@ -14,6 +14,7 @@ import { useExportAllRefunds, ExportAllResult } from '../hooks/useExportAllRefun
 import { SearchParams } from '@/services/refundAdminApi'
 import { AdminQueryParams } from '@/types/refund'
 import { Progress } from '@/components/ui/progress'
+import { exportMetadataCells, hasExportMetadata } from '@/lib/refundExportMetadata'
 
 const statusLabels: Record<RefundStatus, string> = {
   simulated: 'Simulado',
@@ -44,11 +45,12 @@ interface ExportToExcelDialogProps {
   allPagesRefunds?: RefundRequest[]
 }
 
-function prepareExcelData(
+export function prepareExcelData(
   refunds: RefundRequest[],
   partnerNameMap: Record<string, string>,
   gestorNameMap: Record<string, string>,
-  mandateStatuses: Record<string, any>
+  mandateStatuses: Record<string, any>,
+  options: { crmColumns?: boolean } = {}
 ) {
   const roundExcelNumber = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000
   const formatExcelAmount = (value: number | string) => {
@@ -221,6 +223,7 @@ function prepareExcelData(
         hour: '2-digit',
         minute: '2-digit'
       }) : 'N/A',
+      ...(options.crmColumns ? exportMetadataCells(refund) : {}),
     }
   })
 }
@@ -253,21 +256,15 @@ export function ExportToExcelDialog({
       let exportResult: ExportAllResult | null = null
 
       if (hasSelection) {
-        // Si tenemos el dataset completo (selección "todas las páginas"), usarlo
-        // De lo contrario, filtrar solo desde la página actual
-        const source = allPagesRefunds && allPagesRefunds.length > 0 ? allPagesRefunds : refunds
-        dataToExport = source.filter(r => selectedRefunds.has(r.id))
-
-        // Fallback: si la selección excede lo cargado localmente, hacer fetch completo
-        // y luego filtrar por IDs seleccionados
-        if (dataToExport.length < selectedRefunds.size) {
-          exportResult = await fetchAllRefunds({
-            searchFilters,
-            listFilters,
-            useSearchEndpoint,
-          })
-          dataToExport = exportResult.items.filter(r => selectedRefunds.has(r.id))
-        }
+        // La selección se vuelve a leer desde el servidor para traer las columnas
+        // de cruce con el CRM; se detiene apenas encuentra todas las seleccionadas.
+        exportResult = await fetchAllRefunds({
+          searchFilters,
+          listFilters,
+          useSearchEndpoint,
+          onlyIds: selectedRefunds,
+        })
+        dataToExport = exportResult.items.filter(r => selectedRefunds.has(r.id))
       } else if (historicalStatusMode) {
         // En modo histórico los datos ya están filtrados localmente — usar directamente
         dataToExport = refunds
@@ -295,13 +292,22 @@ export function ExportToExcelDialog({
         dataToExport,
         partnerNameMap,
         gestorNameMap,
-        mandateStatuses
+        mandateStatuses,
+        { crmColumns: true }
       )
 
       const fileName = `solicitudes_export_${new Date().toISOString().split('T')[0]}_${new Date().getTime()}`
       exportXLSX(excelData, fileName)
 
-      if (exportResult && exportResult.failedPages.length > 0) {
+      const crmDataMissing = dataToExport.some(r => !hasExportMetadata(r))
+
+      if (crmDataMissing) {
+        toast({
+          title: 'Exportado sin los datos nuevos',
+          description: 'El servidor no envió la fecha del último movimiento, el tipo del último documento ni el último comentario en todas las solicitudes. Esas tres columnas pueden venir vacías aunque el dato exista.',
+          variant: 'destructive',
+        })
+      } else if (exportResult && exportResult.failedPages.length > 0) {
         toast({
           title: 'Exportación parcial',
           description: `Se exportaron ${dataToExport.length} de ~${exportResult.expectedTotal} solicitudes (${exportResult.failedPages.length} página(s) no respondieron). Vuelve a intentarlo para obtener el archivo completo.`,
@@ -387,6 +393,7 @@ export function ExportToExcelDialog({
                 <li>Prima Mensual Actual, Monto Estimado, Saldo Insoluto</li>
                 <li>Costo Nuevo Seguro TDV y cálculos de primas</li>
                 <li>Fechas de creación y actualización</li>
+                <li>Último movimiento de estado, último documento subido y último comentario del historial</li>
               </ul>
               {!hasSelection && totalCount > 100 && (
                 <p className="text-amber-600 font-medium mt-2">

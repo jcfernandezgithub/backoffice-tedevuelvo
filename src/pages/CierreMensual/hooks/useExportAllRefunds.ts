@@ -11,6 +11,8 @@ interface ExportFilters {
   searchFilters?: SearchParams
   listFilters?: AdminQueryParams
   useSearchEndpoint: boolean
+  /** Exportación de una selección: deja de pedir páginas cuando ya encontró todas. */
+  onlyIds?: Set<string>
 }
 
 export interface ExportAllResult {
@@ -52,12 +54,12 @@ export function useExportAllRefunds() {
       try {
         if (filters.useSearchEndpoint && filters.searchFilters) {
           return await refundAdminApi.searchByUpdatedAt(
-            { ...filters.searchFilters, page: pageNum, limit: pageSize },
+            { ...filters.searchFilters, page: pageNum, limit: pageSize, includeExportMetadata: true },
             controller.signal,
           )
         }
         return await refundAdminApi.list(
-          { ...filters.listFilters, page: pageNum, pageSize },
+          { ...filters.listFilters, page: pageNum, pageSize, includeExportMetadata: true },
           controller.signal,
         )
       } finally {
@@ -115,8 +117,14 @@ export function useExportAllRefunds() {
 
       let allItems: RefundRequest[] = [...(firstPageResult.items ?? [])]
       const failedPages: number[] = []
+      const selectionFound = () => {
+        if (!filters.onlyIds || filters.onlyIds.size === 0) return false
+        const loaded = new Set(allItems.map((r) => r.id))
+        for (const id of filters.onlyIds) if (!loaded.has(id)) return false
+        return true
+      }
 
-      if (totalPages <= 1) {
+      if (totalPages <= 1 || selectionFound()) {
         setProgress(100)
         return { items: dedupeById(allItems), expectedTotal: total, failedPages }
       }
@@ -144,6 +152,11 @@ export function useExportAllRefunds() {
         // Actualizar progreso (reservamos el tramo 95-100% para la segunda pasada)
         const completedPages = Math.min(i + BATCH_SIZE + 1, totalPages)
         setProgress(Math.min(95, Math.round((completedPages / totalPages) * 95)))
+
+        if (selectionFound()) {
+          failedPages.length = 0
+          break
+        }
       }
 
       // Segunda pasada: páginas que fallaron en paralelo se reintentan

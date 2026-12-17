@@ -1,3 +1,6 @@
+# Exportación CRM · solicitud backend
+- [x] Preparar una versión autónoma del README para que un agente de GPT implemente la metadata de exportación, con contrato exacto, reglas, pruebas y entregables; queda pendiente que backend la desarrolle y despliegue.
+
 # Dashboard · desglose de Call Center
 - [x] Integrar el contrato `call-center-breakdown-v1` sin consultas adicionales ni directorio de usuarios en el navegador.
 - [x] Mostrar tarjetas desplegables por empresa y usuarios, conservando cuenta compartida, inactivos y autores sin identificar.
@@ -127,3 +130,6 @@
 - [x] Hacer opcional nroOperacion en el CSV de Certificados de Cobertura y reutilizar el número de operación guardado; omitir filas sin dato en ambas fuentes.
 - [x] Validar carga_tdv contra nómina PDF (RUT + monto, referencia «Pagado»), predefinida y con opción de continuar sin nómina.
 - [ ] Probar con sesión real en Procesos masivos → Pagos.
+## Columnas de cruce con el CRM en Exportar a Excel
+- [x] Pedir includeExportMetadata=true en todas las páginas de la exportación general (Solicitudes y Cierre Mensual) y agregar las tres columnas al final.
+- [ ] Descargar un Excel real tras publicar y confirmar que el servidor entrega los tres datos: requiere sesión iniciada.
