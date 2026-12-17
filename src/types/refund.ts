@@ -102,6 +102,8 @@ export interface AdminQueryParams {
   page?: number
   pageSize?: number
   sort?: 'createdAt:desc' | 'createdAt:asc' | 'status:asc' | 'status:desc'
+  /** Solo la exportación general: pide las tres columnas calculadas por el servidor. */
+  includeExportMetadata?: boolean
 }
 
 export interface AdminListResponse {

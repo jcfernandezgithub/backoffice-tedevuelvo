@@ -54,6 +54,8 @@ export interface SearchParams {
   hasBankInfo?: 0 | 1
   partnerId?: string
   minimumEstimatedAmountCLP?: number
+  /** Solo la exportación general: pide las tres columnas calculadas por el servidor. */
+  includeExportMetadata?: boolean
 }
 
 export interface HistoricalSearchParams extends SearchParams {
@@ -184,6 +186,8 @@ class RefundAdminApiClient {
       query.append('minimumEstimatedAmountCLP', String(params.minimumEstimatedAmountCLP))
     }
 
+    if (params.includeExportMetadata && endpoint === 'search-by-updated-at') query.append('includeExportMetadata', 'true')
+
     const response = await fetch(`${API_BASE_URL}/refund-requests/admin/${endpoint}?${query}`, {
       headers: await this.getAuthHeaders(),
       signal,
@@ -233,6 +237,7 @@ class RefundAdminApiClient {
     if (params.from) query.append('since', params.from)
     if (params.to) query.append('to', params.to)
     if (params.sort) query.append('sort', params.sort)
+    if (params.includeExportMetadata) query.append('includeExportMetadata', 'true')
 
     const response = await fetch(`${API_BASE_URL}/refund-requests/admin/listV2?${query}`, {
       headers: await this.getAuthHeaders(),
