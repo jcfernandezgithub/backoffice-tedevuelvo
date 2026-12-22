@@ -1,8 +1,19 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.2
+## Versión 4.6.3
 
 ## Changelog
+
+### Versión 4.6.3 - 2026-12-22
+
+#### Cartas de corte: vigencia de poderes para todos los bancos
+- Todas las instituciones utilizan el último certificado de vigencia de poderes recibido: **carátula 26438882**, emitido el **23 de noviembre de 2026**. No se limita a Falabella; reemplaza la carátula 26083073 para las nuevas cartas de todos los bancos.
+- La misma regla se aplica en **Solicitudes**, **Cierre Mensual** y **Procesos Masivos → Cartas de Corte**, incluidas vistas previas y generación de PDF.
+- Las cartas masivas incorporan los tres anexos: cédula legalizada, certificado notarial y certificado de vigencia de poderes, también para los formatos normales.
+- Las cartas ya almacenadas no se modifican automáticamente: deben regenerarse si requieren el certificado actualizado. Es necesario publicar para aplicar los cambios en el sitio en vivo.
+
+#### Versión visible
+- Se actualizó la versión del login a **4.6.3**.
 
 ### Versión 4.6.2 - 2026-12-16
 
