@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf'
 import firmaImg from '@/assets/firma-cng.jpeg'
-import { corteCedulaImg, corteConservadorImg } from '@/lib/corteIdentityAttachment'
+import { corteCedulaImg, corteConservadorImgFor } from '@/lib/corteIdentityAttachment'
 import corteNotarialImg from '@/assets/corte-certificado-notarial.jpg'
 import { refundAdminApi } from '@/services/refundAdminApi'
 import { getInstitutionDisplayName } from '@/lib/institutionHomologation'
@@ -308,7 +308,7 @@ export async function generateExtendedCorteBlob(
 
   await addImagePage(corteCedulaImg, 'Cédula de Identidad Legalizada')
   await addImagePage(corteNotarialImg, 'Certificado Notarial')
-  await addImagePage(corteConservadorImg, 'Certificado Conservador de Bienes Raíces')
+  await addImagePage(corteConservadorImgFor(refund.institutionId), 'Certificado Conservador de Bienes Raíces')
 
   return doc.output('blob')
 }
