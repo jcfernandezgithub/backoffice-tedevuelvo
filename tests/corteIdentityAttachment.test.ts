@@ -25,3 +25,14 @@ test('every other institution keeps the previous certificate', () => {
     expect(corteConservadorImgFor(id)).toContain('corte-certificado-conservador')
   }
 })
+
+test('mass letters carry the same three annexes for every bank, with the Falabella certificate only for Falabella', async () => {
+  const { corteAnnexesFor } = await import('../src/pages/ProcesosMasivos/services/corteBatchService')
+  const falabella = corteAnnexesFor('falabella')
+  const other = corteAnnexesFor('bci')
+  expect(falabella.map(a => a.label)).toEqual(['Cédula de Identidad Legalizada', 'Certificado Notarial', 'Certificado Conservador de Bienes Raíces'])
+  expect(other.map(a => a.label)).toEqual(falabella.map(a => a.label))
+  expect(falabella[2].src).toBe(corteConservadorImgFor('falabella'))
+  expect(other[2].src).toBe(corteConservadorImgFor('bci'))
+  expect(other[2].src).not.toBe(falabella[2].src)
+})

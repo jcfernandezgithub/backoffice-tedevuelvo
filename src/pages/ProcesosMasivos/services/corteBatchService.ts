@@ -170,10 +170,10 @@ export function isExtendedFormatInstitution(institutionId: string | undefined | 
 // ──────────────────────────────────────────────────────
 // PDF blob generators (same templates as GenerateCorteDialog)
 // ──────────────────────────────────────────────────────
-export function generateGenericCorteBlob(
+export async function generateGenericCorteBlob(
   refund: RefundRequest,
   formData: { creditNumber: string; policyNumber: string; bankName: string; companyName: string },
-): Blob {
+): Promise<Blob> {
   const doc = new jsPDF()
   const pageWidth = doc.internal.pageSize.getWidth()
   const margin = 15
@@ -216,6 +216,8 @@ export function generateGenericCorteBlob(
   doc.setFont('helvetica', 'normal')
   doc.text(`p.p TDV SERVICIOS SPA RUT: ${FIXED_ACCOUNT_DATA.accountHolderRut}`, pageWidth / 2, y, { align: 'center' })
 
+  await appendCorteAnnexes(doc, refund.institutionId)
+
   return doc.output('blob')
 }
 
@@ -227,6 +229,40 @@ function loadImageElement(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null)
     img.src = src
   })
+}
+
+// Anexos que acompañan a toda carta de corte, individual o masiva, en este orden.
+export function corteAnnexesFor(institutionId: string | null | undefined): { src: string; label: string }[] {
+  return [
+    { src: corteCedulaImg, label: 'Cédula de Identidad Legalizada' },
+    { src: corteNotarialImg, label: 'Certificado Notarial' },
+    { src: corteConservadorImgFor(institutionId), label: 'Certificado Conservador de Bienes Raíces' },
+  ]
+}
+
+async function appendCorteAnnexes(doc: jsPDF, institutionId: string | null | undefined): Promise<void> {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  for (const { src, label } of corteAnnexesFor(institutionId)) {
+    const img = await loadImageElement(src)
+    doc.addPage()
+    if (!img) {
+      doc.setFontSize(12)
+      doc.text(label, pageWidth / 2, pageHeight / 2, { align: 'center' })
+      continue
+    }
+    const imgRatio = img.width / img.height
+    const pageRatio = (pageWidth - 20) / (pageHeight - 20)
+    let imgW: number, imgH: number
+    if (imgRatio > pageRatio) {
+      imgW = pageWidth - 20
+      imgH = imgW / imgRatio
+    } else {
+      imgH = pageHeight - 20
+      imgW = imgH * imgRatio
+    }
+    doc.addImage(img, 'JPEG', (pageWidth - imgW) / 2, (pageHeight - imgH) / 2, imgW, imgH)
+  }
 }
 
 export async function generateExtendedCorteBlob(
@@ -283,32 +319,7 @@ export async function generateExtendedCorteBlob(
   doc.setFont('helvetica', 'normal')
   doc.text(`p.p TDV SERVICIOS SPA RUT: ${FIXED_ACCOUNT_DATA.accountHolderRut}`, pageWidth / 2, y, { align: 'center' })
 
-  const addImagePage = async (imgSrc: string, altText: string) => {
-    const img = await loadImageElement(imgSrc)
-    doc.addPage()
-    if (!img) {
-      doc.setFontSize(12)
-      doc.text(altText, pageWidth / 2, pageHeight / 2, { align: 'center' })
-      return
-    }
-    const imgRatio = img.width / img.height
-    const pageRatio = (pageWidth - 20) / (pageHeight - 20)
-    let imgW: number, imgH: number
-    if (imgRatio > pageRatio) {
-      imgW = pageWidth - 20
-      imgH = imgW / imgRatio
-    } else {
-      imgH = pageHeight - 20
-      imgW = imgH * imgRatio
-    }
-    const x = (pageWidth - imgW) / 2
-    const yPos = (pageHeight - imgH) / 2
-    doc.addImage(img, 'JPEG', x, yPos, imgW, imgH)
-  }
-
-  await addImagePage(corteCedulaImg, 'Cédula de Identidad Legalizada')
-  await addImagePage(corteNotarialImg, 'Certificado Notarial')
-  await addImagePage(corteConservadorImgFor(refund.institutionId), 'Certificado Conservador de Bienes Raíces')
+  await appendCorteAnnexes(doc, refund.institutionId)
 
   return doc.output('blob')
 }
@@ -453,7 +464,7 @@ export async function processSingleRow(row: CsvRow, _opts: ProcessOptions = {}):
         insuranceName: getInsuranceDisplayName(insuranceType),
       })
     } else {
-      pdfBlob = generateGenericCorteBlob(refund, {
+      pdfBlob = await generateGenericCorteBlob(refund, {
         creditNumber: row.nroCredito,
         policyNumber: row.nroPoliza,
         bankName,
