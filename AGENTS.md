@@ -28,4 +28,5 @@
 - Bulk status writes are sequential and stop on uncertain failures without automatic retries, because the API response does not confirm n8n completion.
 - Bulk bank results read the current refund state with bounded read-only polling and manual refresh; the initial write response is not the final state and a SUBMITTED read does not certify n8n completion.
 - Cierre Mensual and Solicitudes historical mode (Estado en fecha) use only search-historical for server-filtered pages and cutoff statuses; never download the full period or locally filter its page. Cierre Mensual full historical exports use one export-historical call (applied filters, no page/limit), accept only complete responses and keep data in memory only. No feature flag: Estado en fecha selects only search-historical via listQueryMode (invalid dates query nothing, errors never fall back); responses without the expected contract version are rejected.
-- Shared app flex columns use min-w-0; wide tabs and tables scroll within their own containers so mobile layouts cannot widen the document.
+- Shared app flex columns use min-w-0; wide tabs and tables scroll within their own containers.
+- Coverage certificates (dialogs, batch) share the certificateCoverageDates resolver.

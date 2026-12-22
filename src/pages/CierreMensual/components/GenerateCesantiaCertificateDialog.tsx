@@ -1,3 +1,4 @@
+import { getCertificateCoverageDates, usesDocsReceivedCoverageStart } from '@/lib/certificateCoverageDates'
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -92,39 +93,6 @@ const getTodayFormatted = () => {
   return `${day}/${month}/${year}`
 }
 
-// Misma lógica que el certificado de desgravamen: usar la fecha de
-// transición a "submitted" como inicio de vigencia y sumar las cuotas
-// pendientes para obtener la fecha de término.
-const getCoverageDatesFromSubmitted = (refund: RefundRequest): { fechaInicio: string; fechaFin: string } => {
-  const history = refund.statusHistory || []
-  const submittedEntry = [...history].reverse().find((h: any) => h.to === 'submitted')
-  if (!submittedEntry?.at) return { fechaInicio: '', fechaFin: '' }
-
-  const start = new Date(submittedEntry.at)
-  if (isNaN(start.getTime())) return { fechaInicio: '', fechaFin: '' }
-
-  const remaining =
-    refund.calculationSnapshot?.confirmedRemainingInstallments ||
-    refund.calculationSnapshot?.remainingInstallments ||
-    0
-
-  const fmt = (d: Date) => {
-    const dd = String(d.getDate()).padStart(2, '0')
-    const mm = String(d.getMonth() + 1).padStart(2, '0')
-    const yy = d.getFullYear()
-    return `${dd}/${mm}/${yy}`
-  }
-
-  const fechaInicio = fmt(start)
-  let fechaFin = ''
-  if (typeof remaining === 'number' && remaining > 0) {
-    const end = new Date(start)
-    end.setMonth(end.getMonth() + remaining)
-    fechaFin = fmt(end)
-  }
-  return { fechaInicio, fechaFin }
-}
-
 // Tasa única (0,094% para todos los tramos según nueva póliza 0020123902)
 const TASA_CESANTIA_BRUTA = 0.094
 const getTasaCesantia = (_montoCredito: number): number => TASA_CESANTIA_BRUTA
@@ -180,8 +148,8 @@ export function GenerateCesantiaCertificateDialog({ refund, isMandateSigned = fa
     oficina: '',
     fonoEjecutivo: '',
     nroOperacion: refund.calculationSnapshot?.nroCredito ? String(refund.calculationSnapshot.nroCredito) : '',
-    inicioVigencia: getCoverageDatesFromSubmitted(refund).fechaInicio || getTodayFormatted(),
-    terminoVigencia: getCoverageDatesFromSubmitted(refund).fechaFin,
+    inicioVigencia: getCertificateCoverageDates(refund, 'cesantia').fechaInicio || (usesDocsReceivedCoverageStart(refund.institutionId, 'cesantia') ? '' : getTodayFormatted()),
+    terminoVigencia: getCertificateCoverageDates(refund, 'cesantia').fechaFin,
     montoCredito: (
       refund.calculationSnapshot?.confirmedAverageInsuredBalance ||
       refund.calculationSnapshot?.averageInsuredBalance ||
@@ -254,12 +222,13 @@ export function GenerateCesantiaCertificateDialog({ refund, isMandateSigned = fa
   useEffect(() => {
     if (open) {
       const snapNroCredito = refund.calculationSnapshot?.nroCredito ? String(refund.calculationSnapshot.nroCredito) : ''
-      const coverageDates = getCoverageDatesFromSubmitted(refund)
+      const coverageDates = getCertificateCoverageDates(refund, 'cesantia')
       setFormData(prev => ({
         ...prev,
         nroOperacion: prev.nroOperacion || snapNroCredito,
-        inicioVigencia: coverageDates.fechaInicio || prev.inicioVigencia || getTodayFormatted(),
-        terminoVigencia: prev.terminoVigencia || coverageDates.fechaFin,
+        // En las excepciones (Documentos recibidos) no se reemplaza una fecha faltante por la de hoy.
+        inicioVigencia: coverageDates.fechaInicio || (usesDocsReceivedCoverageStart(refund.institutionId, 'cesantia') ? '' : prev.inicioVigencia || getTodayFormatted()),
+        terminoVigencia: usesDocsReceivedCoverageStart(refund.institutionId, 'cesantia') ? coverageDates.fechaFin : prev.terminoVigencia || coverageDates.fechaFin,
       }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
