@@ -7,6 +7,10 @@ const CORTE_ASSET_ORIGIN = 'https://backoffice-te-devuelvo.lovable.app'
 
 export const corteCedulaImg = new URL(corteCedulaAsset.url, CORTE_ASSET_ORIGIN).href
 
-// Certificado de vigencia de poderes (Conservador de Bienes Raíces de Santiago,
-// carátula 26438882, emitido el 23-11-2026). Reemplaza al de carátula 26083073.
-export const corteConservadorImg = new URL(corteConservadorAsset.url, CORTE_ASSET_ORIGIN).href
+// Certificado de vigencia de poderes (Conservador de Bienes Raíces de Santiago).
+// La carátula 26438882 (emitida el 23-11-2026) se usa para todos los bancos.
+const corteConservadorImg = new URL(corteConservadorAsset.url, CORTE_ASSET_ORIGIN).href
+
+export function corteConservadorImgFor(_institutionId: string | null | undefined): string {
+  return corteConservadorImg
+}

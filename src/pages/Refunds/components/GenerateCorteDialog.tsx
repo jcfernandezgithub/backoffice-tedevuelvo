@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/authService'
 import jsPDF from 'jspdf'
 import firmaImg from '@/assets/firma-cng.jpeg'
-import { corteCedulaImg, corteConservadorImg } from '@/lib/corteIdentityAttachment'
+import { corteCedulaImg, corteConservadorImgFor } from '@/lib/corteIdentityAttachment'
 import corteNotarialImg from '@/assets/corte-certificado-notarial.jpg'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { getInstitutionDisplayName } from '@/lib/institutionHomologation'
@@ -80,7 +80,7 @@ function generateGenericPDF(
       <img src="${corteNotarialImg}" alt="Certificado Notarial" style="max-width: 100%; max-height: 95vh;" />
     </div>
     <div style="page-break-before: always; text-align: center;">
-      <img src="${corteConservadorImg}" alt="Certificado Conservador de Bienes Raíces" style="max-width: 100%; max-height: 95vh;" />
+      <img src="${corteConservadorImgFor(refund.institutionId)}" alt="Certificado Conservador de Bienes Raíces" style="max-width: 100%; max-height: 95vh;" />
     </div>`
 
   const content = `
@@ -172,7 +172,7 @@ function generateSantanderPDF(
       <img src="${corteNotarialImg}" alt="Certificado Notarial" style="max-width: 100%; max-height: 95vh;" />
     </div>
     <div style="page-break-before: always; text-align: center;">
-      <img src="${corteConservadorImg}" alt="Certificado Conservador de Bienes Raíces" style="max-width: 100%; max-height: 95vh;" />
+      <img src="${corteConservadorImgFor(refund.institutionId)}" alt="Certificado Conservador de Bienes Raíces" style="max-width: 100%; max-height: 95vh;" />
     </div>`
 
   const content = `
@@ -348,7 +348,7 @@ async function generateCortePdfBlob(
 
   await addImagePage(corteCedulaImg, 'Cédula de Identidad Legalizada')
   await addImagePage(corteNotarialImg, 'Certificado Notarial')
-  await addImagePage(corteConservadorImg, 'Certificado Conservador de Bienes Raíces')
+  await addImagePage(corteConservadorImgFor(refund.institutionId), 'Certificado Conservador de Bienes Raíces')
 
   return doc.output('blob')
 }
@@ -444,7 +444,7 @@ async function generateSantanderCortePdfBlob(
   // Agregar las 3 páginas adjuntas
   await addImagePage(corteCedulaImg, 'Cédula de Identidad Legalizada')
   await addImagePage(corteNotarialImg, 'Certificado Notarial')
-  await addImagePage(corteConservadorImg, 'Certificado Conservador de Bienes Raíces')
+  await addImagePage(corteConservadorImgFor(refund.institutionId), 'Certificado Conservador de Bienes Raíces')
 
   return doc.output('blob')
 }
@@ -896,7 +896,7 @@ function GenericPreview({ refund, formData, hasPolicyNumber, onEdit, onDownload 
           </div>
           <div className="text-center">
             <h4 className="font-bold mb-3 text-sm tracking-wide">— Página anexa: Certificado Conservador —</h4>
-            <img src={corteConservadorImg} alt="Certificado Conservador" className="max-h-64 w-auto border rounded mx-auto" />
+            <img src={corteConservadorImgFor(refund.institutionId)} alt="Certificado Conservador" className="max-h-64 w-auto border rounded mx-auto" />
           </div>
         </div>
       </div>
@@ -1008,7 +1008,7 @@ function SantanderPreview({ refund, formData, onEdit, onDownload }: SantanderPre
           </div>
           <div className="text-center">
             <h4 className="font-bold mb-3 text-sm tracking-wide">— Página 4: Certificado Conservador —</h4>
-            <img src={corteConservadorImg} alt="Certificado Conservador" className="max-h-64 w-auto border rounded mx-auto" />
+            <img src={corteConservadorImgFor(refund.institutionId)} alt="Certificado Conservador" className="max-h-64 w-auto border rounded mx-auto" />
           </div>
         </div>
       </div>

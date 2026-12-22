@@ -1,3 +1,8 @@
+# Versión 4.6.3 · vigencia de poderes
+- [x] Usar la carátula 26438882 para todos los bancos en el resolver compartido de cartas individuales y masivas.
+- [x] Documentar la regla y los anexos masivos en README; actualizar login a 4.6.3.
+- [x] Tres pruebas de anexos aprobadas (34 comprobaciones); compilación correcta. Sin generar ni guardar cartas en solicitudes reales.
+
 # Exportación CRM · solicitud backend
 - [x] Preparar una versión autónoma del README para que un agente de GPT implemente la metadata de exportación, con contrato exacto, reglas, pruebas y entregables; queda pendiente que backend la desarrolle y despliegue.
 
