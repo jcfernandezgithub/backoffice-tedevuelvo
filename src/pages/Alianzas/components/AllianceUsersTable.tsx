@@ -34,6 +34,7 @@ import type { AllianceUserInput } from '../schemas/allianceUserSchema';
 import { AllianceUserFilters } from './AllianceUserFilters';
 import { AllianceUserRowActions } from './AllianceUserRowActions';
 import { AllianceUserForm } from './AllianceUserForm';
+import { hasActiveAllianceUserFilters } from '../lib/filterAllianceUsers';
 
 interface AllianceUsersTableProps {
   users: AllianceUser[];
@@ -139,6 +140,8 @@ export function AllianceUsersTable({
     });
   };
 
+  const hasFilters = hasActiveAllianceUserFilters(params);
+
   const handleViewDetails = (userId: string) => {
     // Details are handled within the row actions component
   };
@@ -219,17 +222,24 @@ export function AllianceUsersTable({
         {users.length === 0 ? (
           <div className="text-center py-12">
             <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No hay usuarios</h3>
+            <h3 className="text-lg font-medium mb-2">
+              {hasFilters ? 'Sin resultados' : 'No hay usuarios'}
+            </h3>
             <p className="text-muted-foreground mb-4">
-              {total === 0 
-                ? 'Esta alianza aún no tiene usuarios registrados.'
-                : 'No se encontraron usuarios con los filtros aplicados.'
-              }
+              {hasFilters
+                ? 'No se encontraron usuarios con los filtros aplicados.'
+                : 'Esta alianza aún no tiene usuarios registrados.'}
             </p>
-            <Button onClick={() => setShowCreateForm(true)}>
-              <UserPlus className="mr-2 h-4 w-4" />
-              Crear primer usuario
-            </Button>
+            {hasFilters ? (
+              <Button variant="outline" onClick={handleClearFilters}>
+                Limpiar filtros
+              </Button>
+            ) : (
+              <Button onClick={() => setShowCreateForm(true)}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                Crear primer usuario
+              </Button>
+            )}
           </div>
         ) : (
           <>

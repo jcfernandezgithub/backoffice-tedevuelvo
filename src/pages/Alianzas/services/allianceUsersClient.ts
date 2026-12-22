@@ -7,6 +7,7 @@ import type {
 } from '../types/allianceUserTypes';
 import type { AllianceUserInput } from '../schemas/allianceUserSchema';
 import { authenticatedFetch } from '@/services/apiClient';
+import { filterAndPaginateAllianceUsers } from '../lib/filterAllianceUsers';
 
 let users: AllianceUser[] = [...allAllianceUsers];
 let auditEvents: AllianceUserAuditEvent[] = [...allianceUserAuditEventsMock];
@@ -23,72 +24,80 @@ const throwRandomError = () => {
 };
 
 export const allianceUsersClient = {
-  async listAllianceUsers(
-    alianzaId: string, 
-    params: AllianceUserListParams = {}
-  ): Promise<AllianceUserListResponse> {
+  async fetchAllAllianceUsers(alianzaId: string): Promise<AllianceUser[]> {
     try {
-      const queryParams = new URLSearchParams({
-        partnerId: alianzaId,
-      });
+      const collected: any[] = [];
+      const seenIds = new Set<string>();
+      const limit = 100;
+      let page = 1;
+      let total = Infinity;
 
-      // Add optional query parameters
-      if (params.search) queryParams.set('q', params.search);
-      if (params.page) queryParams.set('page', params.page.toString());
-      if (params.pageSize) queryParams.set('limit', params.pageSize.toString());
-      if (params.sortBy) {
-        const sortDir = params.sortDir === 'desc' ? '-' : '';
-        queryParams.set('sort', `${sortDir}${params.sortBy}`);
-      }
-      if (params.role && params.role.length > 0) {
-        queryParams.set('role', params.role.join(','));
-      }
-      if (params.state && params.state.length > 0) {
-        queryParams.set('status', params.state.join(','));
+      while (collected.length < total && page <= 50) {
+        const queryParams = new URLSearchParams({
+          partnerId: alianzaId,
+          page: page.toString(),
+          limit: limit.toString(),
+        });
+
+        const response = await authenticatedFetch(`/partner-users?${queryParams}`, {
+          method: 'GET',
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Error al obtener usuarios de alianza');
+        }
+
+        const data = await response.json();
+        const items: any[] = Array.isArray(data.items) ? data.items : [];
+        let addedInPage = 0;
+
+        for (const item of items) {
+          const key = String(item._id || item.publicId || item.id || item.email);
+          if (!seenIds.has(key)) {
+            seenIds.add(key);
+            collected.push(item);
+            addedInPage++;
+          }
+        }
+
+        total = typeof data.total === 'number' ? data.total : collected.length;
+        if (items.length === 0 || addedInPage === 0 || collected.length >= total) {
+          break;
+        }
+        page++;
       }
 
-      const response = await authenticatedFetch(`/partner-users?${queryParams}`, {
-        method: 'GET',
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Error al obtener usuarios de alianza');
-      }
-
-      const data = await response.json();
-      
-      // Map backend response to frontend format
-      const mappedUsers: AllianceUser[] = (data.items || []).map((user: any) => ({
-        id: user._id || user.publicId,
+      return collected.map((user: any) => ({
+        id: user._id || user.publicId || user.id,
         alianzaId,
-        name: user.name,
+        name: user.name || '',
         rut: user.rut || '',
-        email: user.email,
+        email: user.email || '',
         role: user.role === 'PARTNER_ADMIN' ? 'ALIANZA_ADMIN' : 'ALIANZA_OPERADOR',
-        state: user.status === 'ACTIVE' ? 'ACTIVE' : 'BLOCKED',
+        state:
+          user.status === 'ACTIVE'
+            ? 'ACTIVE'
+            : user.status === 'PENDING'
+              ? 'PENDING'
+              : 'BLOCKED',
+        lastPortalLoginAt: user.lastLoginAt || undefined,
         createdAt: user.createdAt || new Date().toISOString(),
         updatedAt: user.updatedAt || new Date().toISOString(),
         passwordLastChangedAt: user.passwordLastChangedAt,
       }));
-
-      // Use pagination info from response
-      const page = params.page || 1;
-      const pageSize = params.pageSize || 20;
-      const total = data.total || 0;
-      const totalPages = Math.ceil(total / pageSize);
-
-      return {
-        users: mappedUsers,
-        total,
-        page,
-        pageSize,
-        totalPages,
-      };
     } catch (error) {
       console.error('Error listing alliance users:', error);
       throw error;
     }
+  },
+
+  async listAllianceUsers(
+    alianzaId: string, 
+    params: AllianceUserListParams = {}
+  ): Promise<AllianceUserListResponse> {
+    const allUsers = await this.fetchAllAllianceUsers(alianzaId);
+    return filterAndPaginateAllianceUsers(allUsers, params);
   },
 
   async countAllianceUsers(alianzaId: string): Promise<number> {

@@ -1,15 +1,24 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { allianceUsersClient } from '../services/allianceUsersClient';
+import { filterAndPaginateAllianceUsers } from '../lib/filterAllianceUsers';
 import type { AllianceUserListParams } from '../types/allianceUserTypes';
 import type { AllianceUserInput } from '../schemas/allianceUserSchema';
 import { useToast } from '@/hooks/use-toast';
 
 export function useAllianceUsers(alianzaId: string, params: AllianceUserListParams = {}) {
-  return useQuery({
-    queryKey: ['allianceUsers', alianzaId, params],
-    queryFn: () => allianceUsersClient.listAllianceUsers(alianzaId, params),
+  const query = useQuery({
+    queryKey: ['allianceUsers', alianzaId],
+    queryFn: () => allianceUsersClient.fetchAllAllianceUsers(alianzaId),
     enabled: !!alianzaId,
   });
+
+  const data = useMemo(
+    () => (query.data ? filterAndPaginateAllianceUsers(query.data, params) : undefined),
+    [query.data, params]
+  );
+
+  return { ...query, data };
 }
 
 export function useAllianceUserCount(alianzaId: string) {
