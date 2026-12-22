@@ -142,3 +142,6 @@
 ## Columnas de cruce con el CRM en Exportar a Excel
 - [x] Pedir includeExportMetadata=true en todas las páginas de la exportación general (Solicitudes y Cierre Mensual) y agregar las tres columnas al final.
 - [ ] Descargar un Excel real tras publicar y confirmar que el servidor entrega los tres datos: requiere sesión iniciada.
+## Prioridad comercial en Call Center › Documentos subidos
+- [x] Requerimiento para backend con fórmula cc-priority-v1, métricas de conversión y orden global antes de paginar.
+- [ ] Integrar prioridad, orden «Prioridad recomendada» y explicación en la pantalla: espera el contrato final del backend.
