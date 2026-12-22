@@ -1,3 +1,7 @@
+# Versión 4.6.4 · vigencia de certificados BCI y Coopeuch
+
+- [x] Excepción de vigencia implementada, documentada en README y login en 4.6.4.
+
 # Versión 4.6.3 · vigencia de poderes
 - [x] Usar la carátula 26438882 para todos los bancos en el resolver compartido de cartas individuales y masivas.
 - [x] Documentar la regla y los anexos masivos en README; actualizar login a 4.6.3.

@@ -1,8 +1,18 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.3
+## Versión 4.6.4
 
 ## Changelog
+
+### Versión 4.6.4 - 2026-12-22
+
+#### Certificados de cobertura: excepción de vigencia para BCI y Coopeuch
+- **BCI (desgravamen y cesantía)** y **Coopeuch (solo cesantía)**: el inicio de vigencia es la fecha del cambio más reciente a **Documentos recibidos**; el término es ese inicio más los meses de las cuotas restantes.
+- Coopeuch desgravamen y las demás instituciones conservan la regla general (inicio en **Ingresada**). Lider BCI y las cooperativas asociadas a Coopeuch no forman parte de la excepción.
+- Aplica a los certificados individuales de Solicitudes y Cierre Mensual y a **Procesos Masivos → Certificados de Cobertura**.
+- En el proceso masivo, las fechas de la excepción prevalecen sobre las de la planilla; si la solicitud no registra el paso por Documentos recibidos, la fila se omite con un aviso.
+- Los certificados ya generados no cambian: deben regenerarse para tomar la nueva vigencia.
+- Se actualizó la versión del login a **4.6.4**.
 
 ### Versión 4.6.3 - 2026-12-22
 
