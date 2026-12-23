@@ -147,3 +147,4 @@
 - [x] Integrar el contrato del backend: columna de prioridad con detalle, orden y filtro por nivel en el servidor, exportación con instantánea única.
 - [ ] Probar con sesión real en Call Center › Documentos subidos (orden, filtro por nivel y Excel).
 - [ ] Definir con negocio el catálogo de documentos obligatorios: hasta entonces ese componente es neutral.
+- [ ] Backend: activar documentos pendientes en la prioridad de Call Center (hoy siempre llega sin dato); solicitud en Files, espera respuesta de backend y decisión sobre carta de corte.
