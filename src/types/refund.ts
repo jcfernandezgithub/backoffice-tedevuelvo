@@ -32,6 +32,8 @@ export interface BankInfo {
 
 export interface RefundRequest {
   documentUploads?: { countInRange: number; lastUploadedAtInRange: string; kindsInRange: string[] }
+  /** Prioridad comercial (cc-priority-v1), solo en Call Center › Documentos subidos. */
+  priority?: import('@/lib/callCenterPriority').CommercialPriority
   id: string
   publicId: string
   status: RefundStatus

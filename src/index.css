@@ -51,6 +51,9 @@ All colors MUST be HSL.
     --cc-5: 199 89% 40%;
     --cc-neutral: 215 14% 55%;
     --cc-star: 43 96% 48%;
+    --priority-high: 152 69% 25%;
+    --priority-medium: 32 92% 33%;
+    --priority-low: 215 16% 40%;
 
     --sidebar-background: 220 16% 98%;
     --sidebar-foreground: 220 15% 20%;
@@ -77,6 +80,9 @@ All colors MUST be HSL.
     --cc-5: 199 89% 60%;
     --cc-neutral: 215 14% 62%;
     --cc-star: 45 96% 58%;
+    --priority-high: 152 65% 66%;
+    --priority-medium: 38 92% 62%;
+    --priority-low: 215 16% 70%;
     --background: 222.2 84% 5%;
     --foreground: 210 40% 98%;
 

@@ -144,4 +144,6 @@
 - [ ] Descargar un Excel real tras publicar y confirmar que el servidor entrega los tres datos: requiere sesión iniciada.
 ## Prioridad comercial en Call Center › Documentos subidos
 - [x] Requerimiento para backend con fórmula cc-priority-v1, métricas de conversión y orden global antes de paginar.
-- [ ] Integrar prioridad, orden «Prioridad recomendada» y explicación en la pantalla: espera el contrato final del backend.
+- [x] Integrar el contrato del backend: columna de prioridad con detalle, orden y filtro por nivel en el servidor, exportación con instantánea única.
+- [ ] Probar con sesión real en Call Center › Documentos subidos (orden, filtro por nivel y Excel).
+- [ ] Definir con negocio el catálogo de documentos obligatorios: hasta entonces ese componente es neutral.
