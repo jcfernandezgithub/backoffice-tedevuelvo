@@ -1588,7 +1588,23 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                           aria-label={historicalView ? 'Seleccionar página visible' : 'Seleccionar todas'}
                         />
                       </TableHead>
-                      {documentsActive && <TableHead className="whitespace-nowrap">Prioridad comercial</TableHead>}
+                      {documentsActive && (() => {
+                        const prioritySort = uploadFilters.sort === 'priority_desc' || uploadFilters.sort === 'priority_asc' ? uploadFilters.sort : undefined
+                        return (
+                          <TableHead className="whitespace-nowrap" aria-sort={prioritySort === 'priority_desc' ? 'descending' : prioritySort === 'priority_asc' ? 'ascending' : 'none'}>
+                            <button
+                              type="button"
+                              disabled={uploads.results.isFetching}
+                              onClick={() => applyUploads({ ...uploadFilters, sort: prioritySort === 'priority_desc' ? 'priority_asc' : 'priority_desc', page: 1 })}
+                              title={prioritySort === 'priority_desc' ? 'Ordenado de mayor a menor prioridad. Clic para invertir' : prioritySort === 'priority_asc' ? 'Ordenado de menor a mayor prioridad. Clic para invertir' : 'Ordenar por prioridad comercial'}
+                              className="inline-flex items-center rounded-md font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            >
+                              Prioridad comercial
+                              {prioritySort === 'priority_desc' ? <ArrowDown className="ml-1 h-4 w-4" aria-hidden="true" /> : prioritySort === 'priority_asc' ? <ArrowUp className="ml-1 h-4 w-4" aria-hidden="true" /> : <ArrowUpDown className="ml-1 h-4 w-4 opacity-30" aria-hidden="true" />}
+                            </button>
+                          </TableHead>
+                        )
+                      })()}
                       <TableHead 
                         className={getSortHeaderClass('publicId')}
                         onClick={() => handleSort('publicId')}
