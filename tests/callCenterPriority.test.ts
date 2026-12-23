@@ -28,6 +28,13 @@ describe('Prioridad comercial cc-priority-v1', () => {
     expect(rows[1].details[0]).toBe('Conversión histórica: 32,5 % · 420 casos')
     expect(rows[2].details).toEqual(['Monto estimado: $1.234.567', 'Percentil del monto: 91'])
   })
+  test('each criterion states its rule and how much it contributed; missing data reads as no data', () => {
+    const rows = priorityBreakdown(priority({ pendingDocuments: { known: false, score: 50, weight: 0.35, points: 17.5, requiredCount: null, pendingCount: null, pendingKinds: [] } }), false)
+    expect(rows.map(r => r.impact)).toEqual(['neutral', 'high', 'high', 'low'])
+    expect(rows.map(r => r.maxPoints)).toEqual(['35', '25', '25', '15'])
+    expect(rows.every(r => r.criterion.length > 0)).toBe(true)
+    expect(priorityBreakdown(priority({ amount: { known: true, score: 50, weight: 0.25, points: 12.5, estimatedAmountCLP: 500000, percentile: 0.5 } }), false)[2].impact).toBe('medium')
+  })
   test('unknown pending documents are neutral, never zero pending or complete', () => {
     const rows = priorityBreakdown(priority({ pendingDocuments: { known: false, score: 50, weight: 0.35, points: 17.5, requiredCount: null, pendingCount: null, pendingKinds: [] } }), false)
     expect(rows[0].details).toEqual(['Requisitos documentales no disponibles · valor neutral'])

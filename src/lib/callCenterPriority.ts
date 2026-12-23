@@ -58,6 +58,25 @@ export interface PriorityBreakdownRow {
   fill: number
   known: boolean
   details: string[]
+  /** Puntos máximos que puede aportar el componente (peso × 100). */
+  maxPoints: string
+  /** Regla del componente en lenguaje simple. */
+  criterion: string
+  /** Lectura del aporte según los puntos que entregó el servidor; neutral si falta el dato. */
+  impact: PriorityImpact
+}
+
+export type PriorityImpact = 'high' | 'medium' | 'low' | 'neutral'
+const IMPACT_LABELS: Record<PriorityImpact, string> = { high: 'Suma mucho', medium: 'Aporte medio', low: 'Suma poco', neutral: 'Sin dato' }
+export const priorityImpactLabel = (impact: PriorityImpact) => IMPACT_LABELS[impact]
+/** Solo describe la fracción de puntos obtenida; no recalcula el puntaje. */
+export const priorityImpact = (fill: number, known: boolean): PriorityImpact => !known ? 'neutral' : fill >= 2 / 3 ? 'high' : fill >= 1 / 3 ? 'medium' : 'low'
+
+export const PRIORITY_CRITERIA: Record<keyof CommercialPriority['components'], { label: string; criterion: string }> = {
+  pendingDocuments: { label: 'Documentos pendientes', criterion: 'Mientras menos documentos falten, más puntos.' },
+  institution: { label: 'Conversión de la institución', criterion: 'Suma más si en esta institución históricamente más solicitudes llegan a pago.' },
+  amount: { label: 'Monto estimado', criterion: 'A mayor monto estimado de devolución, más puntos.' },
+  age: { label: 'Conversión por edad', criterion: 'Suma más si el tramo de edad del cliente históricamente llega más a pago.' },
 }
 
 /**
@@ -72,14 +91,19 @@ export function priorityBreakdown(priority: CommercialPriority, historicalMetric
     const sample = part.sampleSize == null ? '' : ` · ${part.sampleSize.toLocaleString('es-CL')} casos`
     return [`Conversión histórica: ${formatRate(part.conversionRate)}${sample}`]
   }
-  const row = (key: PriorityBreakdownRow['key'], label: string, known: string[], unknown = NEUTRAL_TEXT, extra: string[] = []): PriorityBreakdownRow => {
+  const row = (key: PriorityBreakdownRow['key'], known: string[], unknown = NEUTRAL_TEXT, extra: string[] = []): PriorityBreakdownRow => {
     const part = c[key]
     const max = part.weight * 100
+    const fill = max > 0 ? Math.min(1, Math.max(0, part.points / max)) : 0
     return {
-      key, label,
+      key,
+      label: PRIORITY_CRITERIA[key].label,
+      criterion: PRIORITY_CRITERIA[key].criterion,
       weight: formatWeight(part.weight),
       points: formatPoints(part.points),
-      fill: max > 0 ? Math.min(1, Math.max(0, part.points / max)) : 0,
+      maxPoints: formatPoints(max),
+      fill,
+      impact: priorityImpact(fill, part.known),
       known: part.known,
       details: part.known ? known : [unknown, ...extra],
     }
@@ -95,10 +119,10 @@ export function priorityBreakdown(priority: CommercialPriority, historicalMetric
   ]
   const ageText = c.age.age == null ? [] : [`${c.age.age} años${c.age.ageBand ? ` · tramo ${c.age.ageBand}` : ''}`]
   return [
-    row('pendingDocuments', 'Documentos pendientes', docDetails, 'Requisitos documentales no disponibles · valor neutral'),
-    row('institution', 'Conversión de la institución', conversion(c.institution)),
-    row('amount', 'Monto estimado', amountDetails),
-    row('age', 'Conversión por edad', [...ageText, ...conversion(c.age)], NEUTRAL_TEXT, ageText),
+    row('pendingDocuments', docDetails, 'Requisitos documentales no disponibles · valor neutral'),
+    row('institution', conversion(c.institution)),
+    row('amount', amountDetails),
+    row('age', [...ageText, ...conversion(c.age)], NEUTRAL_TEXT, ageText),
   ]
 }
 

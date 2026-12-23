@@ -50,7 +50,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fetchAllDocumentUploads, documentUploadExportRows } from '@/lib/callCenterDocumentUploadsExport'
 import { useCallCenterDocumentUploads } from '@/hooks/useCallCenterDocumentUploads'
 import { DocumentUploadFilters } from '@/pages/GestionCallCenter/DocumentUploadFilters'
-import { PriorityCell, PriorityLevelFilter } from '@/pages/GestionCallCenter/PriorityCell'
+import { PriorityCell, PriorityCriteriaHelp, PriorityLevelFilter } from '@/pages/GestionCallCenter/PriorityCell'
 import { priorityNotices } from '@/lib/callCenterPriority'
 import { documentUploadsList, loadDocumentUploads } from '@/services/callCenterDocumentUploadsApi'
 import { readDocumentFilters, writeDocumentFilters, formatUploadDate, type DocumentUploadFilters as UploadFilters } from '@/lib/callCenterDocumentUploads'
@@ -1493,7 +1493,10 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
             <Select value={uploadFilters.sort ?? 'document_uploaded_desc'} onValueChange={sort => applyUploads({ ...uploadFilters, sort: sort as UploadFilters['sort'], page: 1 })}><SelectTrigger className="w-full sm:w-56" aria-label="Orden del listado"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="priority_desc">Mayor prioridad</SelectItem><SelectItem value="priority_asc">Menor prioridad</SelectItem><SelectItem value="document_uploaded_desc">Última carga más reciente</SelectItem><SelectItem value="document_uploaded_asc">Última carga más antigua</SelectItem></SelectContent></Select>
           </div>}
           {documentsActive && uploadsPriority && !error && <div className="mb-4 space-y-2">
-            <PriorityLevelFilter value={uploadFilters.priorityLevel} counts={uploadsPriority.levelCounts} disabled={uploads.results.isFetching} onChange={priorityLevel => applyUploads({ ...uploadFilters, priorityLevel, page: 1 })} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <PriorityLevelFilter value={uploadFilters.priorityLevel} counts={uploadsPriority.levelCounts} disabled={uploads.results.isFetching} onChange={priorityLevel => applyUploads({ ...uploadFilters, priorityLevel, page: 1 })} />
+              <PriorityCriteriaHelp meta={uploadsPriority} />
+            </div>
             {priorityNotices(uploadsPriority, uploads.results.data?.items ?? []).map(notice => <p key={notice} className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{notice}</p>)}
             {uploadsPriority.conversion?.calculatedAt && <p className="text-xs text-muted-foreground">Métricas históricas actualizadas el {new Date(uploadsPriority.conversion.calculatedAt).toLocaleString('es-CL', { timeZone: uploads.results.data?.meta.timezone ?? 'America/Santiago', dateStyle: 'short', timeStyle: 'short' })}</p>}
           </div>}

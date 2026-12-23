@@ -1,14 +1,20 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, HelpCircle } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { PRIORITY_LEVELS, formatPriorityScore, priorityBreakdown, priorityLevelLabel, type CommercialPriority, type PriorityLevel, type PriorityMeta } from '@/lib/callCenterPriority'
+import { PRIORITY_CRITERIA, PRIORITY_LEVELS, formatPriorityScore, formatWeight, priorityBreakdown, priorityImpactLabel, priorityLevelLabel, type CommercialPriority, type PriorityImpact, type PriorityLevel, type PriorityMeta } from '@/lib/callCenterPriority'
 
 const levelStyle: Record<PriorityLevel, string> = {
   HIGH: 'border-priority-high/40 bg-priority-high/10 text-priority-high',
   MEDIUM: 'border-priority-medium/40 bg-priority-medium/10 text-priority-medium',
   LOW: 'border-priority-low/40 bg-priority-low/10 text-priority-low',
 }
-const barStyle: Record<PriorityLevel, string> = { HIGH: 'bg-priority-high', MEDIUM: 'bg-priority-medium', LOW: 'bg-priority-low' }
+const impactStyle: Record<PriorityImpact, string> = {
+  high: 'border-priority-high/40 bg-priority-high/10 text-priority-high',
+  medium: 'border-priority-medium/40 bg-priority-medium/10 text-priority-medium',
+  low: 'border-priority-low/40 bg-priority-low/10 text-priority-low',
+  neutral: 'border-border bg-muted text-muted-foreground',
+}
+const impactBar: Record<PriorityImpact, string> = { high: 'bg-priority-high', medium: 'bg-priority-medium', low: 'bg-priority-low', neutral: 'bg-muted-foreground/40' }
 
 /** Nivel, puntaje y posición global, con el detalle de los cuatro componentes al abrirlo. */
 export function PriorityCell({ priority, meta }: { priority?: CommercialPriority; meta?: PriorityMeta }) {
@@ -22,18 +28,18 @@ export function PriorityCell({ priority, meta }: { priority?: CommercialPriority
         <button
           type="button"
           onClick={e => e.stopPropagation()}
-          aria-label={`Prioridad comercial ${label}, ${priority.score} de 100, posición ${priority.rank}. Ver detalle`}
+          aria-label={`Prioridad comercial ${label}, ${priority.score} de 100, posición ${priority.rank}. Ver por qué`}
           className="group inline-flex items-center gap-2 rounded-md py-1 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className={cn('inline-flex min-w-14 justify-center rounded-full border px-2 py-0.5 text-xs font-semibold', style)}>{label}</span>
           <span className="flex flex-col leading-tight">
             <span className="text-sm font-semibold tabular-nums whitespace-nowrap">{formatPriorityScore(priority.score)}</span>
             <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">Posición #{priority.rank}</span>
+            <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary underline-offset-2 group-hover:underline">¿Por qué?<ChevronDown className="h-3 w-3 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></span>
           </span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] space-y-3" onClick={e => e.stopPropagation()}>
+      <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-3" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted-foreground">Prioridad comercial</p>
@@ -44,21 +50,67 @@ export function PriorityCell({ priority, meta }: { priority?: CommercialPriority
             <p className="text-lg font-semibold tabular-nums">#{priority.rank}</p>
           </div>
         </div>
+        <p className="text-sm text-muted-foreground">El puntaje es la suma de cuatro criterios. Así aportó cada uno en esta solicitud:</p>
         <ul className="space-y-3">
           {rows.map(row => (
-            <li key={row.key} className="space-y-1">
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium">{row.label}</span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">{row.points} pts · peso {row.weight}</span>
+            <li key={row.key} className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{row.label}</span>
+                <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium', impactStyle[row.impact])}>{priorityImpactLabel(row.impact)}</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                <div className={cn('h-full rounded-full', row.known ? barStyle[priority.level] ?? barStyle.LOW : 'bg-muted-foreground/40')} style={{ width: `${row.fill * 100}%` }} />
+              <div className="flex items-center gap-2">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div className={cn('h-full rounded-full', impactBar[row.impact])} style={{ width: `${row.fill * 100}%` }} />
+                </div>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground"><span className="font-semibold text-foreground">{row.points}</span> de {row.maxPoints} pts</span>
               </div>
-              {row.details.map(detail => <p key={detail} className={cn('text-xs', row.known ? 'text-muted-foreground' : 'italic text-muted-foreground')}>{detail}</p>)}
+              {row.details.map(detail => <p key={detail} className={cn('text-xs text-foreground', !row.known && 'italic text-muted-foreground')}>{detail}</p>)}
+              <p className="text-xs text-muted-foreground">{row.criterion}</p>
             </li>
           ))}
         </ul>
+        <div className="flex items-baseline justify-between gap-2 text-sm">
+          <span className="text-muted-foreground">Total ({rows.map(row => row.points).join(' + ')})</span>
+          <span className="font-semibold tabular-nums">{formatPriorityScore(priority.score)}</span>
+        </div>
         <p className="border-t pt-2 text-xs text-muted-foreground">Es un puntaje para ordenar el trabajo, no una probabilidad de pago. La posición considera todo el resultado filtrado, no solo esta página.</p>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Explica la regla general del puntaje con los pesos y umbrales que informa el servidor. */
+export function PriorityCriteriaHelp({ meta }: { meta: PriorityMeta }) {
+  const keys = (Object.keys(PRIORITY_CRITERIA) as Array<keyof typeof PRIORITY_CRITERIA>).filter(key => meta.weights?.[key] != null).sort((a, b) => meta.weights[b] - meta.weights[a])
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <HelpCircle className="h-4 w-4" aria-hidden="true" />¿Cómo se calcula?
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-3">
+        <div>
+          <p className="text-sm font-semibold">Cómo se calcula la prioridad</p>
+          <p className="text-sm text-muted-foreground">Cada solicitud recibe de 0 a 100 puntos sumando cuatro criterios. Mientras más alto, antes conviene gestionarla.</p>
+        </div>
+        <ul className="space-y-2">
+          {keys.map(key => (
+            <li key={key} className="flex gap-3">
+              <span className="w-12 shrink-0 text-right text-sm font-semibold tabular-nums">{formatWeight(meta.weights[key])}</span>
+              <span>
+                <span className="block text-sm font-medium">{PRIORITY_CRITERIA[key].label}</span>
+                <span className="block text-xs text-muted-foreground">{PRIORITY_CRITERIA[key].criterion}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {meta.levels && <div className="flex flex-wrap gap-2 border-t pt-3 text-xs">
+          <span className={cn('rounded-full border px-2 py-0.5 font-medium', levelStyle.HIGH)}>Alta: {meta.levels.highFrom} o más</span>
+          <span className={cn('rounded-full border px-2 py-0.5 font-medium', levelStyle.MEDIUM)}>Media: {meta.levels.mediumFrom} a {meta.levels.highFrom - 1}</span>
+          <span className={cn('rounded-full border px-2 py-0.5 font-medium', levelStyle.LOW)}>Baja: menos de {meta.levels.mediumFrom}</span>
+        </div>}
+        <p className="text-xs text-muted-foreground">Cuando falta un dato, ese criterio recibe un valor neutral: no suma ni castiga. Abre «¿Por qué?» en cada solicitud para ver su detalle. No es una probabilidad de pago.</p>
       </PopoverContent>
     </Popover>
   )
