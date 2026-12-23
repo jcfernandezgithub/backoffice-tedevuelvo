@@ -146,5 +146,6 @@
 - [x] Requerimiento para backend con fórmula cc-priority-v1, métricas de conversión y orden global antes de paginar.
 - [x] Integrar el contrato del backend: columna de prioridad con detalle, orden y filtro por nivel en el servidor, exportación con instantánea única.
 - [ ] Probar con sesión real en Call Center › Documentos subidos (orden, filtro por nivel y Excel).
-- [ ] Definir con negocio el catálogo de documentos obligatorios: hasta entonces ese componente es neutral.
-- [ ] Backend: activar documentos pendientes en la prioridad de Call Center (hoy siempre llega sin dato); solicitud en Files, espera respuesta de backend (v2: solo documentos del cliente, sin carta de corte).
+- [x] Catálogo confirmado: cédula frontal, cédula trasera y mandato firmado; carta de corte excluida del puntaje.
+- [x] Adaptar explicación a cc-priority-v2, nombres de documentos del cliente, renovación de caché y exportación sin mezclar versiones ni instantáneas.
+- [ ] Confirmar despliegue de cc-priority-v2 en backend y verificar pendientes, ranking y Excel con sesión real; la entrega confirma implementación local, no despliegue.

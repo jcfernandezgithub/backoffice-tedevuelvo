@@ -24,7 +24,7 @@ describe('Prioridad comercial cc-priority-v1', () => {
     const rows = priorityBreakdown(priority(), false)
     expect(rows.map(r => r.key)).toEqual(['pendingDocuments', 'institution', 'amount', 'age'])
     expect(rows[0]).toMatchObject({ weight: '35 %', points: '26,25', fill: 0.75 })
-    expect(rows[0].details[0]).toBe('1 de 4 documentos obligatorios pendientes')
+    expect(rows[0].details[0]).toBe('1 de 4 documentos del cliente pendientes')
     expect(rows[1].details[0]).toBe('Conversión histórica: 32,5 % · 420 casos')
     expect(rows[2].details).toEqual(['Monto estimado: $1.234.567', 'Percentil del monto: 91'])
   })
@@ -37,7 +37,7 @@ describe('Prioridad comercial cc-priority-v1', () => {
   })
   test('unknown pending documents are neutral, never zero pending or complete', () => {
     const rows = priorityBreakdown(priority({ pendingDocuments: { known: false, score: 50, weight: 0.35, points: 17.5, requiredCount: null, pendingCount: null, pendingKinds: [] } }), false)
-    expect(rows[0].details).toEqual(['Requisitos documentales no disponibles · valor neutral'])
+    expect(rows[0].details).toEqual(['Sin datos suficientes · valor neutral'])
     expect(rows[0].details.join(' ')).not.toMatch(/\b0\b|complet/i)
   })
   test('redacted or null historical metrics are hidden, never invented', () => {
@@ -77,5 +77,26 @@ describe('Orden y filtro por prioridad en el servidor', () => {
   })
   test('the export token is sent only when the export asks for it', () => {
     expect(documentUploadQuery({ ...weeklyDocumentFilters, limit: 100, snapshotToken: 'create' })).toBe('preset=current_week&page=1&limit=100&snapshotToken=create')
+  })
+})
+
+describe('Documentos del cliente cc-priority-v2', () => {
+  for (const [pendingCount, score, points] of [[0, 100, 35], [1, 67, 23.45], [2, 33, 11.55], [3, 0, 0]]) {
+    test(`${pendingCount} pendientes preserva los puntos documentales del servidor`, () => {
+      const p = { ...priority({ pendingDocuments: { known: true, weight: 0.35, requiredCount: 3, pendingCount, pendingKinds: [], score, points } }), formulaVersion: 'cc-priority-v2' }
+      const row = priorityBreakdown(p, false)[0]
+      expect(row.points).toBe(points.toLocaleString('es-CL', { maximumFractionDigits: 2 }))
+      expect(row.details).toContain(`${pendingCount} de 3 documentos del cliente pendientes`)
+      expect(row.details.includes('Documentación del cliente completa')).toBe(pendingCount === 0)
+      expect(p.score).toBe(72)
+    })
+  }
+  test('mapea exactamente los tres requisitos sin inferir equivalencias históricas', () => {
+    const p = priority({ pendingDocuments: { known: true, score: 0, weight: 0.35, points: 0, requiredCount: 3, pendingCount: 3, pendingKinds: ['cedula-frente', 'cedula-trasera', 'signed-mandate'] } })
+    expect(priorityBreakdown(p, false)[0].details).toContain('Faltan: Cédula frontal, Cédula trasera, Mandato firmado')
+  })
+  test('una respuesta v2 completa no muestra avisos de catálogo inexistente', () => {
+    const p = { ...priority(), formulaVersion: 'cc-priority-v2' }
+    expect(priorityNotices({ metricsSnapshotId: 'm2' } as any, [{ priority: p }])).toEqual([])
   })
 })

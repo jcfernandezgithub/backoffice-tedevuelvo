@@ -17,10 +17,12 @@ export async function fetchAllDocumentUploads(filters: DocumentUploadFilters, lo
   const token = first.meta?.snapshotToken
   if (!token) throw new Error('No se recibió la instantánea de exportación. Inténtalo nuevamente.')
   const total = first.pagination.total
+  const formulaVersion = first.meta?.priority?.formulaVersion
   const items = [...first.items]
   const pages = Math.ceil(total / 100)
   for (let page = 2; page <= pages; page++) {
     const next = await load({ ...fixed, page, snapshotToken: token })
+    if (next.meta?.snapshotToken !== token || next.meta?.priority?.formulaVersion !== formulaVersion) throw new Error('La instantánea o la versión del puntaje cambió. Vuelve a exportar desde el inicio.')
     if (next.pagination.total !== total) throw new Error('El resultado cambió durante la exportación. Vuelve a exportar.')
     items.push(...next.items)
   }

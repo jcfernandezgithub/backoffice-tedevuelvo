@@ -26,7 +26,7 @@ export interface DocumentUploadMeta {
   maxLimit: 100
   scope: 'GLOBAL' | 'SCOPED'
   generatedAt: string
-  /** Ausente si el ambiente aún no entrega cc-priority-v1. */
+  /** Contrato aditivo: admite las versiones de prioridad que entrega el servidor. */
   priority?: PriorityMeta
   snapshotToken?: string
   snapshotExpiresAt?: string

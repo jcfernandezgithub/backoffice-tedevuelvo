@@ -1,4 +1,5 @@
-/** Contrato cc-priority-v1: el servidor calcula y ordena; aquí solo se presenta. */
+/** Contrato aditivo v1/v2: el servidor calcula y ordena; aquí solo se presenta. */
+export const DOCUMENT_PRIORITY_CACHE_VERSION = 'cc-priority-v2'
 export type PriorityLevel = 'HIGH' | 'MEDIUM' | 'LOW'
 export type MissingPriorityData = 'PENDING_DOCUMENTS' | 'INSTITUTION' | 'AMOUNT' | 'AGE'
 
@@ -73,7 +74,7 @@ export const priorityImpactLabel = (impact: PriorityImpact) => IMPACT_LABELS[imp
 export const priorityImpact = (fill: number, known: boolean): PriorityImpact => !known ? 'neutral' : fill >= 2 / 3 ? 'high' : fill >= 1 / 3 ? 'medium' : 'low'
 
 export const PRIORITY_CRITERIA: Record<keyof CommercialPriority['components'], { label: string; criterion: string }> = {
-  pendingDocuments: { label: 'Documentos pendientes', criterion: 'Mientras menos documentos falten, más puntos.' },
+  pendingDocuments: { label: 'Documentos del cliente', criterion: 'Mientras menos documentos del cliente falten, más puntos. La carta de corte y otros documentos internos no participan.' },
   institution: { label: 'Conversión de la institución', criterion: 'Suma más si en esta institución históricamente más solicitudes llegan a pago.' },
   amount: { label: 'Monto estimado', criterion: 'A mayor monto estimado de devolución, más puntos.' },
   age: { label: 'Conversión por edad', criterion: 'Suma más si el tramo de edad del cliente históricamente llega más a pago.' },
@@ -110,8 +111,9 @@ export function priorityBreakdown(priority: CommercialPriority, historicalMetric
   }
   const docs = c.pendingDocuments
   const docDetails = docs.pendingCount == null || docs.requiredCount == null ? [] : [
-    `${docs.pendingCount} de ${docs.requiredCount} documentos obligatorios pendientes`,
-    ...(docs.pendingKinds?.length ? [`Faltan: ${docs.pendingKinds.map(k => k.replace(/[-_]/g, ' ')).join(', ')}`] : []),
+    `${docs.pendingCount} de ${docs.requiredCount} documentos del cliente pendientes`,
+    ...(docs.pendingCount === 0 ? ['Documentación del cliente completa'] : []),
+    ...(docs.pendingKinds?.length ? [`Faltan: ${docs.pendingKinds.map(clientDocumentLabel).join(', ')}`] : []),
   ]
   const amountDetails = [
     ...(c.amount.estimatedAmountCLP == null ? [] : [`Monto estimado: $${c.amount.estimatedAmountCLP.toLocaleString('es-CL')}`]),
@@ -119,7 +121,7 @@ export function priorityBreakdown(priority: CommercialPriority, historicalMetric
   ]
   const ageText = c.age.age == null ? [] : [`${c.age.age} años${c.age.ageBand ? ` · tramo ${c.age.ageBand}` : ''}`]
   return [
-    row('pendingDocuments', docDetails, 'Requisitos documentales no disponibles · valor neutral'),
+    row('pendingDocuments', docDetails, NEUTRAL_TEXT),
     row('institution', conversion(c.institution)),
     row('amount', amountDetails),
     row('age', [...ageText, ...conversion(c.age)], NEUTRAL_TEXT, ageText),
@@ -131,6 +133,13 @@ export function priorityNotices(meta: PriorityMeta | undefined, items: Array<{ p
   if (!meta) return []
   const notices: string[] = []
   if (meta.metricsSnapshotId == null) notices.push('Métricas históricas no disponibles; se usan valores neutrales donde corresponde.')
-  if (items.some(i => i.priority?.missingData?.includes('PENDING_DOCUMENTS'))) notices.push('Los requisitos documentales aún no están definidos: ese componente usa un valor neutral y no indica que la documentación esté completa.')
+  if (items.some(i => i.priority?.components.pendingDocuments.known === false || i.priority?.missingData?.includes('PENDING_DOCUMENTS'))) notices.push('Hay solicitudes sin datos suficientes sobre documentos del cliente; ese criterio usa un valor neutral, no significa que tengan cero pendientes.')
   return notices
 }
+
+const CLIENT_DOCUMENT_LABELS: Record<string, string> = {
+  'cedula-frente': 'Cédula frontal',
+  'cedula-trasera': 'Cédula trasera',
+  'signed-mandate': 'Mandato firmado',
+}
+export const clientDocumentLabel = (kind: string) => CLIENT_DOCUMENT_LABELS[kind] ?? kind.replace(/[-_]/g, ' ')

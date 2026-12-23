@@ -64,4 +64,12 @@ describe('Call Center document uploads contract', () => {
       catch (error) { expect(error).toMatchObject({ status, code }) }
     }
   })
+  test('accepts v2 without recalculating total score, rank or level counts', async () => {
+    const priority = { formulaVersion: 'cc-priority-v2', score: 96, rank: 21, level: 'HIGH', components: { pendingDocuments: { known: true, requiredCount: 3, pendingCount: 0, points: 35 } } }
+    const meta = { priority: { formulaVersion: 'cc-priority-v2', levelCounts: { HIGH: 144, MEDIUM: 83, LOW: 3 } } }
+    const client = createDocumentUploadsClient(async () => Response.json({ items: [{ _id: 'id-v2', status: 'DOCS_PENDING', statusHistory: [], priority }], pagination: { page: 2, limit: 20, total: 230 }, meta }))
+    const response = await client({ ...weeklyDocumentFilters, page: 2, sort: 'priority_desc' })
+    expect(response.items[0].priority).toEqual(priority)
+    expect(response.meta).toEqual(meta)
+  })
 })

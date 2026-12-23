@@ -39,7 +39,7 @@ export function PriorityCell({ priority, meta }: { priority?: CommercialPriority
           </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-3" onClick={e => e.stopPropagation()}>
+      <PopoverContent align="start" className="max-h-[min(48rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted-foreground">Prioridad comercial</p>
@@ -89,7 +89,7 @@ export function PriorityCriteriaHelp({ meta }: { meta: PriorityMeta }) {
           <HelpCircle className="h-4 w-4" aria-hidden="true" />¿Cómo se calcula?
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-3">
+      <PopoverContent align="start" className="max-h-[min(48rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto space-y-3">
         <div>
           <p className="text-sm font-semibold">Cómo se calcula la prioridad</p>
           <p className="text-sm text-muted-foreground">Cada solicitud recibe de 0 a 100 puntos sumando cuatro criterios. Mientras más alto, antes conviene gestionarla.</p>
@@ -110,7 +110,8 @@ export function PriorityCriteriaHelp({ meta }: { meta: PriorityMeta }) {
           <span className={cn('rounded-full border px-2 py-0.5 font-medium', levelStyle.MEDIUM)}>Media: {meta.levels.mediumFrom} a {meta.levels.highFrom - 1}</span>
           <span className={cn('rounded-full border px-2 py-0.5 font-medium', levelStyle.LOW)}>Baja: menos de {meta.levels.mediumFrom}</span>
         </div>}
-        <p className="text-xs text-muted-foreground">Cuando falta un dato, ese criterio recibe un valor neutral: no suma ni castiga. Abre «¿Por qué?» en cada solicitud para ver su detalle. No es una probabilidad de pago.</p>
+        <p className="text-xs text-muted-foreground">Documentos del cliente: cédula frontal, cédula trasera y mandato firmado. Tenerlos completos no confirma que estén listos los requisitos administrativos.</p>
+        <p className="text-xs text-muted-foreground">Cuando falta información para evaluar un criterio, recibe un valor neutral. No tener archivos válidos del cliente significa documentos pendientes, no falta de datos. Abre «¿Por qué?» en cada solicitud para ver su detalle. No es una probabilidad de pago.</p>
       </PopoverContent>
     </Popover>
   )
