@@ -6,6 +6,22 @@
 
 ### Versión 4.6.4 - 2026-12-22
 
+#### Call Center: ranking comercial en Documentos subidos
+- La grilla destaca el **ranking comercial (#1, #2, #3…)** como dato principal, acompañado del nivel de prioridad **Alta, Media o Baja**. El puntaje sobre 100 queda como explicación secundaria dentro de **«¿Por qué?»**, no como una probabilidad de pago.
+- El detalle resalta primero el ranking y explica el aporte de los cuatro criterios: **documentos del cliente, conversión histórica de la institución, monto estimado y conversión por edad**. Cada criterio muestra sus puntos, el máximo posible, una barra de aporte y los datos disponibles; **«¿Cómo se calcula?»** explica los pesos y los niveles informados por el servidor.
+- La presentación admite **`cc-priority-v2`**: solo cuentan los documentos que debe subir el cliente (**cédula frontal, cédula trasera y mandato firmado**). La carta de corte y otros documentos internos no participan del puntaje; tener los documentos del cliente completos no confirma que estén completos los requisitos administrativos.
+- Si el servidor no entrega datos suficientes para un criterio, se muestra **Sin dato / valor neutral**, sin interpretarlo como cero documentos pendientes ni inventar el puntaje.
+- Al entrar por primera vez sin filtros de Documentos subidos guardados en la URL, se selecciona **prioridad Alta** y **Mayor prioridad**, con el **ranking #1 primero**. Los cambios posteriores de nivel, orden y filtros se conservan al navegar o recargar; **Restablecer** vuelve a la selección inicial de semana actual, Alta y mejor ranking primero.
+- El encabezado **Ranking comercial** permite alternar el orden de mayor a menor prioridad y viceversa; también puede cambiarse desde el selector. El filtrado por nivel y el ordenamiento se solicitan al servidor sobre todo el resultado antes de paginar, sin ordenar únicamente la página visible.
+- El contador semanal permanece independiente del nivel de prioridad y de los filtros de la búsqueda; se conserva la devolución mínima obligatoria de Call Center.
+
+#### Call Center: descarga explícita del Excel
+- **Exportar a Excel (N)** prepara todas las solicitudes de los filtros y el orden aplicados mediante una única instantánea del servidor. El archivo incorpora **puntaje comercial, nivel de prioridad y posición global** además de las columnas existentes.
+- Cuando el archivo está preparado, se abre **Excel preparado** con el botón **Descargar Excel**. La descarga se inicia con ese clic, en lugar de intentarse automáticamente después de esperar las consultas; ya no se anuncia que el archivo fue descargado solo porque terminó su preparación.
+- El botón permite volver a descargar el mismo archivo sin consultar todas las páginas nuevamente. El archivo preparado se mantiene solo en memoria y se descarta al cerrar el diálogo, cambiar filtros o sesión, o salir de Documentos subidos.
+- Una instantánea vencida, un cambio de token, versión del puntaje o total, o una respuesta incompleta impide ofrecer un archivo parcial y muestra un error para volver a exportar desde el inicio.
+- Se comprobaron **34 pruebas automáticas** y una descarga real desde la pantalla con **101 solicitudes simuladas**, dos páginas, ranking y caracteres **ñ** conservados. También se verificó la descarga repetida y el rechazo de una instantánea inválida; queda pendiente comprobar la descarga en el navegador del usuario y publicar los cambios en el sitio en vivo.
+
 #### Certificados de cobertura: excepción de vigencia para BCI y Coopeuch
 - **BCI (desgravamen y cesantía)** y **Coopeuch (solo cesantía)**: el inicio de vigencia es la fecha del cambio más reciente a **Documentos recibidos**; el término es ese inicio más los meses de las cuotas restantes.
 - Coopeuch desgravamen y las demás instituciones conservan la regla general (inicio en **Ingresada**). Lider BCI y las cooperativas asociadas a Coopeuch no forman parte de la excepción.
