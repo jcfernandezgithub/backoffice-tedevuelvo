@@ -54,6 +54,8 @@ import { PriorityCell, PriorityCriteriaHelp, PriorityLevelFilter } from '@/pages
 import { priorityNotices } from '@/lib/callCenterPriority'
 import { documentUploadsList, loadDocumentUploads } from '@/services/callCenterDocumentUploadsApi'
 import { readDocumentFilters, writeDocumentFilters, formatUploadDate, type DocumentUploadFilters as UploadFilters } from '@/lib/callCenterDocumentUploads'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { useAuth } from '@/state/AuthContext'
 
 
 const statusLabels: Record<RefundStatus, string> = {
@@ -130,16 +132,31 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     void uploads.refresh()
   }
   const uploadsPriority = uploads.results.data?.meta.priority
+  const { user: exportUser } = useAuth()
+  const exportScope = JSON.stringify([uploadFilters, exportUser])
+  const exportScopeRef = useRef(exportScope)
+  exportScopeRef.current = exportScope
+  const [preparedUploadExport, setPreparedUploadExport] = useState<{ url: string; filename: string; count: number; scope: string } | null>(null)
+  useEffect(() => { setPreparedUploadExport(null) }, [exportScope, documentsActive])
+  useEffect(() => {
+    if (!preparedUploadExport) return
+    const url = preparedUploadExport.url
+    return () => { window.setTimeout(() => URL.revokeObjectURL(url), 30_000) }
+  }, [preparedUploadExport])
   const [exportingUploads, setExportingUploads] = useState(false)
   const exportUploads = async () => {
+    const scope = exportScope
+    setPreparedUploadExport(null)
     setExportingUploads(true)
     try {
       const items = await fetchAllDocumentUploads(uploadFilters, f => loadDocumentUploads(f))
       const ws = XLSX.utils.json_to_sheet(documentUploadExportRows(items))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Documentos subidos')
-      XLSX.writeFile(wb, `documentos-subidos-${new Date().toISOString().slice(0, 10)}.xlsx`)
-      toast({ title: 'Exportación lista', description: `${items.length} solicitudes exportadas.` })
+      const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+      if (exportScopeRef.current !== scope) return
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      setPreparedUploadExport({ url: URL.createObjectURL(blob), filename: `documentos-subidos-${new Date().toISOString().slice(0, 10)}.xlsx`, count: items.length, scope })
     } catch (e) {
       toast({ title: 'No se pudo exportar', description: e instanceof Error ? e.message : 'Inténtalo nuevamente.', variant: 'destructive' })
     } finally { setExportingUploads(false) }
@@ -1165,7 +1182,15 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         </div>
         {uploads.weekly.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{uploads.weekly.error.message}</span><Button variant="outline" size="sm" onClick={() => uploads.weekly.refetch()}>Reintentar contador</Button></div>}
       </div>}
-      {documentsActive ? <><DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /><div className="flex justify-end"><Button variant="outline" size="sm" disabled={exportingUploads || !(uploads.results.data?.pagination.total)} onClick={exportUploads}>{exportingUploads ? <Loader2 className="h-4 w-4 mr-2 motion-safe:animate-spin" /> : <Download className="h-4 w-4 mr-2" />}{exportingUploads ? 'Exportando…' : `Exportar a Excel (${uploads.results.data?.pagination.total ?? 0})`}</Button></div></> : <Card>
+      {documentsActive ? <><DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /><div className="flex justify-end"><Button variant="outline" size="sm" disabled={exportingUploads || !(uploads.results.data?.pagination.total)} onClick={exportUploads}>{exportingUploads ? <Loader2 className="h-4 w-4 mr-2 motion-safe:animate-spin" /> : <Download className="h-4 w-4 mr-2" />}{exportingUploads ? 'Preparando Excel…' : `Exportar a Excel (${uploads.results.data?.pagination.total ?? 0})`}</Button></div>
+        <Dialog open={Boolean(preparedUploadExport && preparedUploadExport.scope === exportScope)} onOpenChange={open => { if (!open) setPreparedUploadExport(null) }}>
+          <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md">
+            <DialogHeader><DialogTitle>Excel preparado</DialogTitle><DialogDescription>{preparedUploadExport?.count} solicitudes incluidas con los filtros y el orden aplicados. Pulsa Descargar Excel para guardar el archivo.</DialogDescription></DialogHeader>
+            {preparedUploadExport && <Button asChild><a href={preparedUploadExport.url} download={preparedUploadExport.filename}><Download className="mr-2 h-4 w-4" />Descargar Excel</a></Button>}
+            <p className="text-xs text-muted-foreground">Si no aparece, revisa las descargas de tu navegador y sus permisos. Puedes volver a pulsar Descargar Excel sin preparar el archivo otra vez.</p>
+          </DialogContent>
+        </Dialog>
+      </> : <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
