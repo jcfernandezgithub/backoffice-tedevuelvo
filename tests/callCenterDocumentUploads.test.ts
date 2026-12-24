@@ -3,6 +3,21 @@ import { documentUploadQuery, readDocumentFilters, writeDocumentFilters, santiag
 import { createDocumentUploadsClient, documentUploadsList } from '../src/services/callCenterDocumentUploadsApi'
 
 describe('Call Center document uploads contract', () => {
+  test('first entry selects high priority with the best commercial ranking first', () => {
+    const filters = readDocumentFilters(new URLSearchParams('ccTab=documents&page=4'))
+    expect(filters).toEqual({ preset: 'current_week', sort: 'priority_desc', priorityLevel: 'HIGH', page: 1, limit: 20 })
+    expect(documentUploadQuery(filters)).toBe('preset=current_week&sort=priority_desc&priorityLevel=HIGH&page=1&limit=20')
+  })
+  test('explicit priority and sort survive navigation and reload', () => {
+    const filters = { ...weeklyDocumentFilters, sort: 'document_uploaded_asc' as const, priorityLevel: 'MEDIUM' as const, page: 2 }
+    expect(readDocumentFilters(writeDocumentFilters(new URLSearchParams(), filters))).toEqual(filters)
+  })
+  test('all priorities stays selected rather than restoring high priority', () => {
+    const filters = { ...weeklyDocumentFilters, sort: 'priority_desc' as const }
+    const params = writeDocumentFilters(new URLSearchParams(), filters)
+    expect(readDocumentFilters(params)).toEqual(filters)
+    expect(documentUploadQuery(readDocumentFilters(params))).not.toContain('priorityLevel=')
+  })
   test('initial weekly query has page 1 and limit 20, with no minimum or status override', () => {
     const query = documentUploadQuery({ ...weeklyDocumentFilters, status: 'PAID', minimumEstimatedAmountCLP: 0 } as typeof weeklyDocumentFilters)
     expect(query).toBe('preset=current_week&page=1&limit=20')

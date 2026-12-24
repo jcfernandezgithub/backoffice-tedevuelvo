@@ -7,7 +7,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Badge } from '@/components/ui/badge'
 import { usePublicInstitutions } from '@/hooks/useInstitutions'
 import { AllianceCombobox } from '@/pages/Refunds/components/AllianceCombobox'
-import { santiagoShortcut, weeklyDocumentFilters, validateDocumentFilters, type DocumentUploadFilters as Filters } from '@/lib/callCenterDocumentUploads'
+import { santiagoShortcut, initialDocumentFilters, validateDocumentFilters, type DocumentUploadFilters as Filters } from '@/lib/callCenterDocumentUploads'
 import type { DocumentUploadMeta } from '@/services/callCenterDocumentUploadsApi'
 
 export function DocumentUploadFilters({ filters, meta, partners, onSearch, busy }: { filters: Filters; meta?: DocumentUploadMeta; partners: Array<{ id: string; nombre: string }>; onSearch: (filters: Filters) => void; busy: boolean }) {
@@ -45,6 +45,6 @@ export function DocumentUploadFilters({ filters, meta, partners, onSearch, busy 
       {institutions.isError && <p role="alert" className="text-sm text-destructive">No se pudo cargar el catálogo de instituciones.</p>}
     </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="flex flex-wrap gap-2"><Button onClick={submit} disabled={busy}><Search className="h-4 w-4 mr-2" />Buscar</Button><Button variant="outline" onClick={() => { setDraft(weeklyDocumentFilters); setError(''); onSearch(weeklyDocumentFilters) }}><RotateCw className="h-4 w-4 mr-2" />Restablecer</Button></div>
+    <div className="flex flex-wrap gap-2"><Button onClick={submit} disabled={busy}><Search className="h-4 w-4 mr-2" />Buscar</Button><Button variant="outline" onClick={() => { setDraft(initialDocumentFilters); setError(''); onSearch(initialDocumentFilters) }}><RotateCw className="h-4 w-4 mr-2" />Restablecer</Button></div>
   </section>
 }

@@ -23,6 +23,8 @@ export interface DocumentUploadFilters {
 }
 
 export const weeklyDocumentFilters: DocumentUploadFilters = { preset: 'current_week', page: 1, limit: 20 }
+/** Entrada/restablecimiento de la grilla; el contador semanal no usa estos filtros. */
+export const initialDocumentFilters: DocumentUploadFilters = { ...weeklyDocumentFilters, sort: 'priority_desc', priorityLevel: 'HIGH' }
 const keys = ['preset', 'uploadedFrom', 'uploadedTo', 'q', 'documentKind', 'institutionId', 'insuranceToEvaluate', 'isPartner', 'partnerId', 'sort', 'priorityLevel', 'page', 'limit'] as const
 const queryKeys = [...keys, 'snapshotToken'] as const
 
@@ -70,6 +72,7 @@ export function formatUploadDate(value?: string) {
 }
 
 export function readDocumentFilters(params: URLSearchParams): DocumentUploadFilters {
+  if (!keys.some(key => params.has(`cc_${key}`))) return { ...initialDocumentFilters }
   const result: Record<string, string | number> = { page: 1, limit: 20 }
   for (const key of keys) {
     const value = params.get(`cc_${key}`)
