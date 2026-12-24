@@ -16,7 +16,7 @@ const impactStyle: Record<PriorityImpact, string> = {
 }
 const impactBar: Record<PriorityImpact, string> = { high: 'bg-priority-high', medium: 'bg-priority-medium', low: 'bg-priority-low', neutral: 'bg-muted-foreground/40' }
 
-/** Nivel, puntaje y posición global, con el detalle de los cuatro componentes al abrirlo. */
+/** Ranking global destacado; el puntaje se explica al abrir el detalle. */
 export function PriorityCell({ priority, meta }: { priority?: CommercialPriority; meta?: PriorityMeta }) {
   if (!priority) return <span className="text-muted-foreground">—</span>
   const label = priorityLevelLabel(priority.level)
@@ -28,29 +28,30 @@ export function PriorityCell({ priority, meta }: { priority?: CommercialPriority
         <button
           type="button"
           onClick={e => e.stopPropagation()}
-          aria-label={`Prioridad comercial ${label}, ${priority.score} de 100, posición ${priority.rank}. Ver por qué`}
-          className="group inline-flex items-center gap-2 rounded-md py-1 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Ranking #${priority.rank}, prioridad ${label}. Ver por qué`}
+          className="group inline-flex flex-col items-start gap-1.5 rounded-md py-1 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className={cn('inline-flex min-w-14 justify-center rounded-full border px-2 py-0.5 text-xs font-semibold', style)}>{label}</span>
+          <span className="inline-flex items-center gap-2">
+            <span className="text-2xl font-bold leading-none tabular-nums text-primary whitespace-nowrap">#{priority.rank}</span>
+            <span className={cn('inline-flex min-w-14 justify-center rounded-full border px-2 py-0.5 text-xs font-medium', style)}>{label}</span>
+          </span>
           <span className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold tabular-nums whitespace-nowrap">{formatPriorityScore(priority.score)}</span>
-            <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">Posición #{priority.rank}</span>
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary underline-offset-2 group-hover:underline">¿Por qué?<ChevronDown className="h-3 w-3 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></span>
           </span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[min(48rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
+        <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
           <div>
-            <p className="text-xs text-muted-foreground">Prioridad comercial</p>
-            <p className="text-lg font-semibold tabular-nums">{formatPriorityScore(priority.score)} <span className={cn('ml-1 rounded-full border px-2 py-0.5 align-middle text-xs', style)}>{label}</span></p>
+            <p className="text-xs font-medium text-muted-foreground">Ranking comercial</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums text-primary">#{priority.rank} <span className={cn('ml-1 rounded-full border px-2 py-0.5 align-middle text-xs font-medium', style)}>Prioridad {label.toLowerCase()}</span></p>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">Posición por prioridad</p>
-            <p className="text-lg font-semibold tabular-nums">#{priority.rank}</p>
-          </div>
+          <p className="mt-2 text-xs text-muted-foreground">El #1 tiene la mayor prioridad del resultado filtrado.</p>
         </div>
-        <p className="text-sm text-muted-foreground">El puntaje es la suma de cuatro criterios. Así aportó cada uno en esta solicitud:</p>
+        <div className="space-y-1">
+          <p className="text-sm font-medium">¿Por qué tiene este ranking?</p>
+          <p className="text-sm text-muted-foreground">Puntaje: <span className="tabular-nums">{formatPriorityScore(priority.score)}</span>. Estos cuatro criterios explican su lugar en el ranking:</p>
+        </div>
         <ul className="space-y-3">
           {rows.map(row => (
             <li key={row.key} className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
@@ -73,7 +74,7 @@ export function PriorityCell({ priority, meta }: { priority?: CommercialPriority
           <span className="text-muted-foreground">Total ({rows.map(row => row.points).join(' + ')})</span>
           <span className="font-semibold tabular-nums">{formatPriorityScore(priority.score)}</span>
         </div>
-        <p className="border-t pt-2 text-xs text-muted-foreground">Es un puntaje para ordenar el trabajo, no una probabilidad de pago. La posición considera todo el resultado filtrado, no solo esta página.</p>
+        <p className="border-t pt-2 text-xs text-muted-foreground">Es un puntaje para ordenar el trabajo, no una probabilidad de pago. El ranking considera todo el resultado filtrado, no solo esta página.</p>
       </PopoverContent>
     </Popover>
   )
@@ -91,8 +92,8 @@ export function PriorityCriteriaHelp({ meta }: { meta: PriorityMeta }) {
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[min(48rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto space-y-3">
         <div>
-          <p className="text-sm font-semibold">Cómo se calcula la prioridad</p>
-          <p className="text-sm text-muted-foreground">Cada solicitud recibe de 0 a 100 puntos sumando cuatro criterios. Mientras más alto, antes conviene gestionarla.</p>
+          <p className="text-sm font-semibold">Cómo se calcula el ranking</p>
+          <p className="text-sm text-muted-foreground">El #1 tiene la mayor prioridad del resultado filtrado. Su lugar en el ranking se basa en un puntaje de 0 a 100 que suma cuatro criterios.</p>
         </div>
         <ul className="space-y-2">
           {keys.map(key => (

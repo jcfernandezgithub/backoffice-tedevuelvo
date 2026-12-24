@@ -1599,7 +1599,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                               title={prioritySort === 'priority_desc' ? 'Ordenado de mayor a menor prioridad. Clic para invertir' : prioritySort === 'priority_asc' ? 'Ordenado de menor a mayor prioridad. Clic para invertir' : 'Ordenar por prioridad comercial'}
                               className="inline-flex items-center rounded-md font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                             >
-                              Prioridad comercial
+                              Ranking comercial
                               {prioritySort === 'priority_desc' ? <ArrowDown className="ml-1 h-4 w-4" aria-hidden="true" /> : prioritySort === 'priority_asc' ? <ArrowUp className="ml-1 h-4 w-4" aria-hidden="true" /> : <ArrowUpDown className="ml-1 h-4 w-4 opacity-30" aria-hidden="true" />}
                             </button>
                           </TableHead>
@@ -2074,7 +2074,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                       </div>
                     }
                     fields={[
-                      ...(documentsActive ? [{ label: "Prioridad comercial", value: <PriorityCell priority={refund.priority} meta={uploadsPriority} />, fullWidth: true }, { label: "Archivos en rango", value: refund.documentUploads?.countInRange }, { label: "Última carga en rango", value: formatUploadDate(refund.documentUploads?.lastUploadedAtInRange), fullWidth: true }] : []),
+                      ...(documentsActive ? [{ label: "Ranking comercial", value: <PriorityCell priority={refund.priority} meta={uploadsPriority} />, fullWidth: true }, { label: "Archivos en rango", value: refund.documentUploads?.countInRange }, { label: "Última carga en rango", value: formatUploadDate(refund.documentUploads?.lastUploadedAtInRange), fullWidth: true }] : []),
                       {
                         label: 'Nombre',
                         value: refund.fullName,
