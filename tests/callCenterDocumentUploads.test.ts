@@ -3,6 +3,21 @@ import { documentUploadQuery, readDocumentFilters, writeDocumentFilters, santiag
 import { createDocumentUploadsClient, documentUploadsList } from '../src/services/callCenterDocumentUploadsApi'
 
 describe('Call Center document uploads contract', () => {
+  test('first entry selects high priority with the best commercial ranking first', () => {
+    const filters = readDocumentFilters(new URLSearchParams('ccTab=documents&page=4'))
+    expect(filters).toEqual({ preset: 'current_week', sort: 'priority_desc', priorityLevel: 'HIGH', page: 1, limit: 20 })
+    expect(documentUploadQuery(filters)).toBe('preset=current_week&sort=priority_desc&priorityLevel=HIGH&page=1&limit=20')
+  })
+  test('explicit priority and sort survive navigation and reload', () => {
+    const filters = { ...weeklyDocumentFilters, sort: 'document_uploaded_asc' as const, priorityLevel: 'MEDIUM' as const, page: 2 }
+    expect(readDocumentFilters(writeDocumentFilters(new URLSearchParams(), filters))).toEqual(filters)
+  })
+  test('all priorities stays selected rather than restoring high priority', () => {
+    const filters = { ...weeklyDocumentFilters, sort: 'priority_desc' as const }
+    const params = writeDocumentFilters(new URLSearchParams(), filters)
+    expect(readDocumentFilters(params)).toEqual(filters)
+    expect(documentUploadQuery(readDocumentFilters(params))).not.toContain('priorityLevel=')
+  })
   test('initial weekly query has page 1 and limit 20, with no minimum or status override', () => {
     const query = documentUploadQuery({ ...weeklyDocumentFilters, status: 'PAID', minimumEstimatedAmountCLP: 0 } as typeof weeklyDocumentFilters)
     expect(query).toBe('preset=current_week&page=1&limit=20')
@@ -63,5 +78,13 @@ describe('Call Center document uploads contract', () => {
       try { await client(weeklyDocumentFilters); throw new Error('expected rejection') }
       catch (error) { expect(error).toMatchObject({ status, code }) }
     }
+  })
+  test('accepts v2 without recalculating total score, rank or level counts', async () => {
+    const priority = { formulaVersion: 'cc-priority-v2', score: 96, rank: 21, level: 'HIGH', components: { pendingDocuments: { known: true, requiredCount: 3, pendingCount: 0, points: 35 } } }
+    const meta = { priority: { formulaVersion: 'cc-priority-v2', levelCounts: { HIGH: 144, MEDIUM: 83, LOW: 3 } } }
+    const client = createDocumentUploadsClient(async () => Response.json({ items: [{ _id: 'id-v2', status: 'DOCS_PENDING', statusHistory: [], priority }], pagination: { page: 2, limit: 20, total: 230 }, meta }))
+    const response = await client({ ...weeklyDocumentFilters, page: 2, sort: 'priority_desc' })
+    expect(response.items[0].priority).toEqual(priority)
+    expect(response.meta).toEqual(meta)
   })
 })

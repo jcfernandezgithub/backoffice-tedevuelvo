@@ -50,8 +50,12 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fetchAllDocumentUploads, documentUploadExportRows } from '@/lib/callCenterDocumentUploadsExport'
 import { useCallCenterDocumentUploads } from '@/hooks/useCallCenterDocumentUploads'
 import { DocumentUploadFilters } from '@/pages/GestionCallCenter/DocumentUploadFilters'
+import { PriorityCell, PriorityCriteriaHelp, PriorityLevelFilter } from '@/pages/GestionCallCenter/PriorityCell'
+import { priorityNotices } from '@/lib/callCenterPriority'
 import { documentUploadsList, loadDocumentUploads } from '@/services/callCenterDocumentUploadsApi'
 import { readDocumentFilters, writeDocumentFilters, formatUploadDate, type DocumentUploadFilters as UploadFilters } from '@/lib/callCenterDocumentUploads'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { useAuth } from '@/state/AuthContext'
 
 
 const statusLabels: Record<RefundStatus, string> = {
@@ -127,16 +131,32 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
     setSearchParams(writeDocumentFilters(searchParams, next))
     void uploads.refresh()
   }
+  const uploadsPriority = uploads.results.data?.meta.priority
+  const { user: exportUser } = useAuth()
+  const exportScope = JSON.stringify([uploadFilters, exportUser])
+  const exportScopeRef = useRef(exportScope)
+  exportScopeRef.current = exportScope
+  const [preparedUploadExport, setPreparedUploadExport] = useState<{ url: string; filename: string; count: number; scope: string } | null>(null)
+  useEffect(() => { setPreparedUploadExport(null) }, [exportScope, documentsActive])
+  useEffect(() => {
+    if (!preparedUploadExport) return
+    const url = preparedUploadExport.url
+    return () => { window.setTimeout(() => URL.revokeObjectURL(url), 30_000) }
+  }, [preparedUploadExport])
   const [exportingUploads, setExportingUploads] = useState(false)
   const exportUploads = async () => {
+    const scope = exportScope
+    setPreparedUploadExport(null)
     setExportingUploads(true)
     try {
       const items = await fetchAllDocumentUploads(uploadFilters, f => loadDocumentUploads(f))
       const ws = XLSX.utils.json_to_sheet(documentUploadExportRows(items))
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Documentos subidos')
-      XLSX.writeFile(wb, `documentos-subidos-${new Date().toISOString().slice(0, 10)}.xlsx`)
-      toast({ title: 'Exportación lista', description: `${items.length} solicitudes exportadas.` })
+      const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+      if (exportScopeRef.current !== scope) return
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      setPreparedUploadExport({ url: URL.createObjectURL(blob), filename: `documentos-subidos-${new Date().toISOString().slice(0, 10)}.xlsx`, count: items.length, scope })
     } catch (e) {
       toast({ title: 'No se pudo exportar', description: e instanceof Error ? e.message : 'Inténtalo nuevamente.', variant: 'destructive' })
     } finally { setExportingUploads(false) }
@@ -1162,7 +1182,15 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         </div>
         {uploads.weekly.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{uploads.weekly.error.message}</span><Button variant="outline" size="sm" onClick={() => uploads.weekly.refetch()}>Reintentar contador</Button></div>}
       </div>}
-      {documentsActive ? <><DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /><div className="flex justify-end"><Button variant="outline" size="sm" disabled={exportingUploads || !(uploads.results.data?.pagination.total)} onClick={exportUploads}>{exportingUploads ? <Loader2 className="h-4 w-4 mr-2 motion-safe:animate-spin" /> : <Download className="h-4 w-4 mr-2" />}{exportingUploads ? 'Exportando…' : `Exportar a Excel (${uploads.results.data?.pagination.total ?? 0})`}</Button></div></> : <Card>
+      {documentsActive ? <><DocumentUploadFilters key={JSON.stringify(uploadFilters)} filters={uploadFilters} meta={uploads.weekly.data?.meta} partners={partnersData?.items ?? []} busy={uploads.results.isFetching} onSearch={applyUploads} /><div className="flex justify-end"><Button variant="outline" size="sm" disabled={exportingUploads || !(uploads.results.data?.pagination.total)} onClick={exportUploads}>{exportingUploads ? <Loader2 className="h-4 w-4 mr-2 motion-safe:animate-spin" /> : <Download className="h-4 w-4 mr-2" />}{exportingUploads ? 'Preparando Excel…' : `Exportar a Excel (${uploads.results.data?.pagination.total ?? 0})`}</Button></div>
+        <Dialog open={Boolean(preparedUploadExport && preparedUploadExport.scope === exportScope)} onOpenChange={open => { if (!open) setPreparedUploadExport(null) }}>
+          <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md">
+            <DialogHeader><DialogTitle>Excel preparado</DialogTitle><DialogDescription>{preparedUploadExport?.count} solicitudes incluidas con los filtros y el orden aplicados. Pulsa Descargar Excel para guardar el archivo.</DialogDescription></DialogHeader>
+            {preparedUploadExport && <Button asChild><a href={preparedUploadExport.url} download={preparedUploadExport.filename}><Download className="mr-2 h-4 w-4" />Descargar Excel</a></Button>}
+            <p className="text-xs text-muted-foreground">Si no aparece, revisa las descargas de tu navegador y sus permisos. Puedes volver a pulsar Descargar Excel sin preparar el archivo otra vez.</p>
+          </DialogContent>
+        </Dialog>
+      </> : <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
@@ -1487,7 +1515,15 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
         <CardContent>
           {documentsActive && uploads.results.data && !error && <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-sm">
             <div><p>Cargas del {uploads.results.data.meta.uploadedFrom.split('-').reverse().join('/')} al {uploads.results.data.meta.uploadedTo.split('-').reverse().join('/')} · Santiago</p><p className="text-muted-foreground">Devolución estimada mayor a ${formatCLPNumber(uploads.results.data.meta.minimumRefundValueCLP)} · {totalFiltered} solicitudes</p></div>
-            <Select value={uploadFilters.sort ?? 'document_uploaded_desc'} onValueChange={sort => applyUploads({ ...uploadFilters, sort: sort as UploadFilters['sort'], page: 1 })}><SelectTrigger className="w-full sm:w-56" aria-label="Orden de carga"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="document_uploaded_desc">Última carga más reciente</SelectItem><SelectItem value="document_uploaded_asc">Última carga más antigua</SelectItem></SelectContent></Select>
+            <Select value={uploadFilters.sort ?? 'document_uploaded_desc'} onValueChange={sort => applyUploads({ ...uploadFilters, sort: sort as UploadFilters['sort'], page: 1 })}><SelectTrigger className="w-full sm:w-56" aria-label="Orden del listado"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="priority_desc">Mayor prioridad</SelectItem><SelectItem value="priority_asc">Menor prioridad</SelectItem><SelectItem value="document_uploaded_desc">Última carga más reciente</SelectItem><SelectItem value="document_uploaded_asc">Última carga más antigua</SelectItem></SelectContent></Select>
+          </div>}
+          {documentsActive && uploadsPriority && !error && <div className="mb-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <PriorityLevelFilter value={uploadFilters.priorityLevel} counts={uploadsPriority.levelCounts} disabled={uploads.results.isFetching} onChange={priorityLevel => applyUploads({ ...uploadFilters, priorityLevel, page: 1 })} />
+              <PriorityCriteriaHelp meta={uploadsPriority} />
+            </div>
+            {priorityNotices(uploadsPriority, uploads.results.data?.items ?? []).map(notice => <p key={notice} className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{notice}</p>)}
+            {uploadsPriority.conversion?.calculatedAt && <p className="text-xs text-muted-foreground">Métricas históricas actualizadas el {new Date(uploadsPriority.conversion.calculatedAt).toLocaleString('es-CL', { timeZone: uploads.results.data?.meta.timezone ?? 'America/Santiago', dateStyle: 'short', timeStyle: 'short' })}</p>}
           </div>}
           {documentsActive && error ? <div role="alert" className="space-y-3 py-4"><p className="text-destructive">{error.message}</p><Button variant="outline" onClick={() => uploads.refresh()}>Reintentar</Button></div> : isLoading ? (
             <div className="space-y-2">
@@ -1518,7 +1554,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
             </div>
           ) : paginatedItems.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No se encontraron solicitudes
+              {documentsActive ? 'No hay solicitudes para los filtros seleccionados' : 'No se encontraron solicitudes'}
             </div>
           ) : (
             <>
@@ -1577,6 +1613,23 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                           aria-label={historicalView ? 'Seleccionar página visible' : 'Seleccionar todas'}
                         />
                       </TableHead>
+                      {documentsActive && (() => {
+                        const prioritySort = uploadFilters.sort === 'priority_desc' || uploadFilters.sort === 'priority_asc' ? uploadFilters.sort : undefined
+                        return (
+                          <TableHead className="whitespace-nowrap" aria-sort={prioritySort === 'priority_desc' ? 'descending' : prioritySort === 'priority_asc' ? 'ascending' : 'none'}>
+                            <button
+                              type="button"
+                              disabled={uploads.results.isFetching}
+                              onClick={() => applyUploads({ ...uploadFilters, sort: prioritySort === 'priority_desc' ? 'priority_asc' : 'priority_desc', page: 1 })}
+                              title={prioritySort === 'priority_desc' ? 'Ordenado de mayor a menor prioridad. Clic para invertir' : prioritySort === 'priority_asc' ? 'Ordenado de menor a mayor prioridad. Clic para invertir' : 'Ordenar por prioridad comercial'}
+                              className="inline-flex items-center rounded-md font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            >
+                              Ranking comercial
+                              {prioritySort === 'priority_desc' ? <ArrowDown className="ml-1 h-4 w-4" aria-hidden="true" /> : prioritySort === 'priority_asc' ? <ArrowUp className="ml-1 h-4 w-4" aria-hidden="true" /> : <ArrowUpDown className="ml-1 h-4 w-4 opacity-30" aria-hidden="true" />}
+                            </button>
+                          </TableHead>
+                        )
+                      })()}
                       <TableHead 
                         className={getSortHeaderClass('publicId')}
                         onClick={() => handleSort('publicId')}
@@ -1678,6 +1731,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                             aria-label={`Seleccionar solicitud ${refund.publicId}`}
                           />
                         </TableCell>
+                        {documentsActive && <TableCell><PriorityCell priority={refund.priority} meta={uploadsPriority} /></TableCell>}
                         <TableCell className="font-mono text-sm">
                           <div className="flex items-center gap-1">
                             <span>{refund.publicId}</span>
@@ -2045,7 +2099,7 @@ export default function RefundsList({ title = 'Solicitudes', listTitle = 'Listad
                       </div>
                     }
                     fields={[
-                      ...(documentsActive ? [{ label: "Archivos en rango", value: refund.documentUploads?.countInRange }, { label: "Última carga en rango", value: formatUploadDate(refund.documentUploads?.lastUploadedAtInRange), fullWidth: true }] : []),
+                      ...(documentsActive ? [{ label: "Ranking comercial", value: <PriorityCell priority={refund.priority} meta={uploadsPriority} />, fullWidth: true }, { label: "Archivos en rango", value: refund.documentUploads?.countInRange }, { label: "Última carga en rango", value: formatUploadDate(refund.documentUploads?.lastUploadedAtInRange), fullWidth: true }] : []),
                       {
                         label: 'Nombre',
                         value: refund.fullName,

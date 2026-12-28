@@ -1,3 +1,4 @@
+import { getCertificateCoverageDates, usesDocsReceivedCoverageStart } from '@/lib/certificateCoverageDates'
 import firmaAugustarImg from '@/assets/firma-augustar-353.png'
 import firmaTdvImg from '@/assets/firma-tdv.png'
 import firmaCngImg from '@/assets/firma-cng.jpeg'
@@ -216,32 +217,6 @@ function normalizeDate(input: string | undefined): string {
     return `${dd}/${mm}/${yy}`
   }
   return s
-}
-
-// Compute coverage dates from the moment refund transitioned to 'submitted' (Ingresada).
-function getCoverageDatesFromSubmitted(refund: RefundRequest): { fechaInicio: string; fechaFin: string } {
-  const history = refund.statusHistory || []
-  const submittedEntry = [...history].reverse().find((h) => h.to === 'submitted')
-  if (!submittedEntry?.at) return { fechaInicio: '', fechaFin: '' }
-  const start = new Date(submittedEntry.at)
-  if (isNaN(start.getTime())) return { fechaInicio: '', fechaFin: '' }
-  const remaining =
-    refund.calculationSnapshot?.confirmedRemainingInstallments ||
-    refund.calculationSnapshot?.remainingInstallments ||
-    0
-  const fmt = (d: Date) => {
-    const dd = String(d.getDate()).padStart(2, '0')
-    const mm = String(d.getMonth() + 1).padStart(2, '0')
-    return `${dd}/${mm}/${d.getFullYear()}`
-  }
-  const fechaInicio = fmt(start)
-  let fechaFin = ''
-  if (typeof remaining === 'number' && remaining > 0) {
-    const end = new Date(start)
-    end.setMonth(end.getMonth() + remaining)
-    fechaFin = fmt(end)
-  }
-  return { fechaInicio, fechaFin }
 }
 
 function resolveSaldoInsoluto(refund: RefundRequest, fromCsv: string): number {
@@ -483,6 +458,19 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
     }
   }
 
+  // 6b. Vigencia: BCI (desgravamen y cesantía) y Coopeuch (cesantía) parten en Documentos
+  // recibidos y sus fechas prevalecen sobre la planilla. Sin esa transición no se genera.
+  const coverageKind = isPureCesantia ? 'cesantia' : 'desgravamen'
+  const docsReceivedRule = usesDocsReceivedCoverageStart(refund.institutionId, coverageKind)
+  const coverageDates = getCertificateCoverageDates(refund, coverageKind)
+  if (docsReceivedRule && !coverageDates.fechaInicio) {
+    return {
+      ...enriched,
+      status: 'skipped',
+      reason: 'La vigencia de esta institución parte en Documentos recibidos y la solicitud no registra ese cambio de estado',
+    }
+  }
+
   // 7. Banco de Chile / Chevrolet SF require beneficiary
   const isBC = isBancoChile(refund.institutionId)
   const usesChileTpl = usesBancoChileTemplate(refund.institutionId)
@@ -532,7 +520,6 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
   refund.calculationSnapshot = { ...(refund.calculationSnapshot || {}), ...snapPatch }
 
   // 10. Build formData for the PDF generator
-  const fallbackDates = getCoverageDatesFromSubmitted(refund)
   const autorizaNorm = row.autorizaEmail.toUpperCase() === 'NO' ? 'NO' : 'SI'
 
   const formData: BancoChileCertificateData = {
@@ -546,8 +533,8 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
     sexo: sexoNorm,
     autorizaEmail: autorizaNorm,
     nroOperacion,
-    fechaInicioCredito: normalizeDate(row.fechaInicioCobertura) || fallbackDates.fechaInicio,
-    fechaFinCredito: normalizeDate(row.fechaFinCobertura) || fallbackDates.fechaFin,
+    fechaInicioCredito: docsReceivedRule ? coverageDates.fechaInicio : normalizeDate(row.fechaInicioCobertura) || coverageDates.fechaInicio,
+    fechaFinCredito: docsReceivedRule ? coverageDates.fechaFin : normalizeDate(row.fechaFinCobertura) || coverageDates.fechaFin,
     saldoInsoluto: String(saldoInsolutoNum),
     beneficiarioNombre: row.beneficiarioNombre || refund.fullName || '',
     beneficiarioRut: row.beneficiarioRut || refund.rut || '',
@@ -563,6 +550,7 @@ export async function processSingleRow(row: CertificadoCsvRow): Promise<Certific
       const cesantiaForm = buildCesantiaFormFromRefund(refund, folio, {
         nroOperacion,
         montoCredito: String(saldoInsolutoNum),
+        ...(docsReceivedRule ? { inicioVigencia: coverageDates.fechaInicio, terminoVigencia: coverageDates.fechaFin } : {}),
       })
       const { blob } = await buildCesantiaPdf(refund, cesantiaForm)
       pdfBlob = blob

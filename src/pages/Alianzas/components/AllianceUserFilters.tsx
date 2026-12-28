@@ -33,12 +33,17 @@ export function AllianceUserFilters({
     setSearchText(filters.search || '');
   }, [filters.search]);
 
+  // Keep popover filters synced when filters change externally
+  useEffect(() => {
+    setLocalFilters(filters);
+  }, [filters]);
+
   // Debounce: only search after the user stops typing
   useEffect(() => {
     if (searchText === (latestFilters.current.search || '')) return;
     const t = setTimeout(() => {
       onFiltersChange({ ...latestFilters.current, search: searchText });
-    }, 500);
+    }, 300);
     return () => clearTimeout(t);
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -54,7 +59,7 @@ export function AllianceUserFilters({
   ] as const;
 
   const handleApplyFilters = () => {
-    onFiltersChange(localFilters);
+    onFiltersChange({ ...localFilters, search: searchText });
   };
 
   const handleRoleChange = (role: string, checked: boolean) => {
@@ -96,20 +101,35 @@ export function AllianceUserFilters({
     return count;
   };
 
+  const hasAnyFilter = getActiveFiltersCount() > 0 || Boolean(searchText.trim());
+
   return (
     <div className="flex items-center gap-4">
       {/* Search */}
       <div className="relative flex-1 max-w-sm">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Buscar por nombre, email o teléfono"
+          placeholder="Buscar por nombre, email o RUT"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onFiltersChange({ ...filters, search: searchText });
           }}
-          className="pl-10"
+          className="pl-10 pr-8"
         />
+        {searchText && (
+          <button
+            type="button"
+            aria-label="Limpiar búsqueda"
+            onClick={() => {
+              setSearchText('');
+              onFiltersChange({ ...latestFilters.current, search: '' });
+            }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Filters Popover */}
@@ -271,7 +291,7 @@ export function AllianceUserFilters({
       </Popover>
 
       {/* Clear Filters */}
-      {getActiveFiltersCount() > 0 && (
+      {hasAnyFilter && (
         <Button variant="ghost" size="sm" onClick={onClear}>
           Limpiar
         </Button>

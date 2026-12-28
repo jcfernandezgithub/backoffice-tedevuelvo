@@ -1,3 +1,7 @@
+# Versión 4.6.4 · vigencia de certificados BCI y Coopeuch
+
+- [x] Excepción de vigencia implementada, documentada en README y login en 4.6.4.
+
 # Versión 4.6.3 · vigencia de poderes
 - [x] Usar la carátula 26438882 para todos los bancos en el resolver compartido de cartas individuales y masivas.
 - [x] Documentar la regla y los anexos masivos en README; actualizar login a 4.6.3.
@@ -138,3 +142,10 @@
 ## Columnas de cruce con el CRM en Exportar a Excel
 - [x] Pedir includeExportMetadata=true en todas las páginas de la exportación general (Solicitudes y Cierre Mensual) y agregar las tres columnas al final.
 - [ ] Descargar un Excel real tras publicar y confirmar que el servidor entrega los tres datos: requiere sesión iniciada.
+## Prioridad comercial en Call Center › Documentos subidos
+- [x] Requerimiento para backend con fórmula cc-priority-v1, métricas de conversión y orden global antes de paginar.
+- [x] Integrar el contrato del backend: columna de prioridad con detalle, orden y filtro por nivel en el servidor, exportación con instantánea única.
+- [ ] Probar con sesión real en Call Center › Documentos subidos (orden, filtro por nivel y Excel).
+- [x] Catálogo confirmado: cédula frontal, cédula trasera y mandato firmado; carta de corte excluida del puntaje.
+- [x] Adaptar explicación a cc-priority-v2, nombres de documentos del cliente, renovación de caché y exportación sin mezclar versiones ni instantáneas.
+- [ ] Confirmar despliegue de cc-priority-v2 en backend y verificar pendientes, ranking y Excel con sesión real; la entrega confirma implementación local, no despliegue.
