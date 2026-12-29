@@ -7,6 +7,8 @@ export interface InboxResult { status: number; body: InboxPayload | { error: { c
 const WEBHOOK_ORIGIN = 'https://gary-tester.app.n8n.cloud'
 // Solo agrupa consultas simultáneas o inmediatas de la misma instancia; no es una caché compartida.
 const REUSE_MS = 15_000
+// n8n supera con frecuencia los 30 s; se mantiene bajo el límite de 150 s de la función.
+const WEBHOOK_TIMEOUT_MS = 120_000
 
 const fail = (status: number, code: string): InboxResult => ({ status, body: { error: { code } } })
 
@@ -24,7 +26,7 @@ export function createInboxHandler(config: () => InboxConfig, fetcher: typeof fe
       const res = await fetcher(url.href, {
         method: 'GET', redirect: 'error',
         headers: { [headerName]: headerValue, Accept: 'application/json' },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       })
       if (!res.ok) {
         await res.body?.cancel()

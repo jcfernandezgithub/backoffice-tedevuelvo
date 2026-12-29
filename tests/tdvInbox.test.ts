@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { emptyInboxFilters, filterInbox, formatInboxDate, formatWorkMinutes, inboxAlert, inboxLabel, isInboxOperatingTime, registerNewIds, safeGmailUrl, type TdvInboxEmail } from '../src/lib/tdvInbox'
 import { createInboxHandler } from '../supabase/functions/tdv-inbox/handler'
 
@@ -75,6 +75,15 @@ describe('Respuestas de n8n', () => {
     const result = await setup(active(), hook).handle('GET', jwt({ sub: 'u1' }))
     expect(result.status).toBe(status)
     expect('error' in result.body ? result.body.error.code : null).toBe(code)
+  })
+  test('espera a n8n más de 30 segundos, bajo el límite de la función', async () => {
+    const spy = spyOn(AbortSignal, 'timeout')
+    try {
+      await setup(active()).handle('GET', jwt({ sub: 'u1' }))
+      const longest = Math.max(...spy.mock.calls.map(([ms]) => ms))
+      expect(longest).toBeGreaterThan(60_000)
+      expect(longest).toBeLessThan(150_000)
+    } finally { spy.mockRestore() }
   })
   test('nunca consulta un destino distinto al productivo', async () => {
     for (const webhookUrl of ['https://otro.test/webhook/x', 'https://gary-tester.app.n8n.cloud/webhook-test/x']) {
