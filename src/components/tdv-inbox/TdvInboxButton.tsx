@@ -1,9 +1,10 @@
-import { CheckCircle2, Clock, CloudOff, Loader2, Mail } from 'lucide-react'
+import { CheckCircle2, Clock, CloudOff, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { formatInboxDate, inboxAlert, type InboxAlert } from '@/lib/tdvInbox'
 import type { TdvInboxState } from '@/hooks/useTdvInbox'
+import { GmailIcon } from './GmailIcon'
 
 const badgeStyle: Record<InboxAlert, string> = {
   critical: 'bg-inbox-critical text-destructive-foreground',
@@ -20,17 +21,29 @@ export function TdvInboxButton({ inbox, onClick }: { inbox: TdvInboxState; onCli
   const status = error ? 'Sin conexión con el servicio de correos'
     : !i ? (loading ? 'Cargando correos' : 'Actualización automática fuera de horario')
     : i.sinLeer === 0 ? 'Bandeja al día' : `${i.sinLeer} sin leer, ${i.criticos} críticos`
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const summary = error ? 'Sin conexión'
+    : !i || !alert ? (loading ? 'Cargando…' : 'Fuera de horario')
+    : {
+      critical: count(i.criticos, 'crítico', 'críticos'), attention: `${i.atencion} en atención`,
+      pending: count(i.pendientes, 'pendiente', 'pendientes'), recent: 'Sin atrasos', clear: 'Bandeja al día',
+    }[alert]
+  const critical = !error && alert === 'critical'
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="outline" onClick={onClick} aria-label={`Correos sin leer: ${status}`}
-          className={cn('h-11 gap-2 sm:h-10', !error && alert === 'critical' && 'border-inbox-critical/50')}>
-          <Mail className="h-4 w-4" />
-          Correos sin leer
-          <span className={cn('inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums', error || !alert ? badgeStyle.clear : badgeStyle[alert])}>
-            {error ? <CloudOff className="h-3.5 w-3.5" />
-              : !i ? (loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Clock className="h-3.5 w-3.5" />)
-              : i.sinLeer === 0 ? <CheckCircle2 className="h-3.5 w-3.5" /> : i.sinLeer}
+          className={cn('h-14 w-full justify-start gap-3 rounded-xl bg-card px-4 shadow-md transition-shadow hover:bg-card hover:text-foreground hover:shadow-lg sm:w-auto',
+            critical && 'border-inbox-critical/60 ring-2 ring-inbox-critical/15')}>
+          <GmailIcon className="!h-7 !w-9 shrink-0" />
+          <span className="flex flex-1 flex-col items-start leading-tight">
+            <span className="text-sm font-semibold">Correos sin leer</span>
+            <span className={cn('text-xs font-medium text-muted-foreground', critical && 'text-inbox-critical')}>{summary}</span>
+          </span>
+          <span className={cn('ml-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-base font-bold tabular-nums', error || !alert ? badgeStyle.clear : badgeStyle[alert])}>
+            {error ? <CloudOff className="h-4 w-4" />
+              : !i ? (loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />)
+              : i.sinLeer === 0 ? <CheckCircle2 className="h-4 w-4" /> : i.sinLeer}
           </span>
         </Button>
       </TooltipTrigger>
