@@ -23,6 +23,11 @@ export default {
 				'priority-high': 'hsl(var(--priority-high))',
 				'priority-medium': 'hsl(var(--priority-medium))',
 				'priority-low': 'hsl(var(--priority-low))',
+				'inbox-recent': 'hsl(var(--inbox-recent) / <alpha-value>)',
+				'inbox-pending': 'hsl(var(--inbox-pending) / <alpha-value>)',
+				'inbox-attention': 'hsl(var(--inbox-attention) / <alpha-value>)',
+				'inbox-critical': 'hsl(var(--inbox-critical) / <alpha-value>)',
+				'inbox-on-color': 'hsl(var(--inbox-on-color) / <alpha-value>)',
 				callcenter: {
 					DEFAULT: 'hsl(var(--callcenter))',
 					border: 'hsl(var(--callcenter-border))',

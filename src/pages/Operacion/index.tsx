@@ -18,6 +18,7 @@ import { TabTendencias } from './tabs/Tendencias';
 import { TabCuellosBotella } from './tabs/CuellosBotella';
 import { TabSegmentos } from './tabs/Segmentos';
 import { OperationalAlerts } from '@/components/operational-alerts/OperationalAlerts';
+import { TdvInbox } from '@/components/tdv-inbox/TdvInbox';
 import { useAuth } from '@/state/AuthContext';
 import { alertsAccess } from '@/lib/operationalAlerts';
 import { hasPageAccess } from '@/lib/pageAccess';
@@ -101,7 +102,9 @@ export default function Operacion() {
             Análisis completo de solicitudes, tendencias y métricas operacionales
           </p>
         </div>
-        <div className="flex items-center gap-3" />
+        <div className="flex items-center gap-3">
+          <TdvInbox />
+        </div>
       </div>
 
       {/* Filtros globales */}

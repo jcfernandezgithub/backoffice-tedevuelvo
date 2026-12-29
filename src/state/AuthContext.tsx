@@ -26,6 +26,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       queryClient.removeQueries({ queryKey: ['operational-alert-evaluations'] })
       void queryClient.cancelQueries({ queryKey: ['call-center-document-uploads'] })
       queryClient.removeQueries({ queryKey: ['call-center-document-uploads'] })
+      void queryClient.cancelQueries({ queryKey: ['tdv-inbox'] })
+      queryClient.removeQueries({ queryKey: ['tdv-inbox'] })
     }
   }, [queryClient, dashboardScope])
 
@@ -116,6 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       queryClient.removeQueries({ queryKey: ['operational-alert-evaluations'] })
       await queryClient.cancelQueries({ queryKey: ['call-center-document-uploads'] })
       queryClient.removeQueries({ queryKey: ['call-center-document-uploads'] })
+      await queryClient.cancelQueries({ queryKey: ['tdv-inbox'] })
+      queryClient.removeQueries({ queryKey: ['tdv-inbox'] })
       if (refreshTimerRef.current) {
         clearInterval(refreshTimerRef.current)
       }

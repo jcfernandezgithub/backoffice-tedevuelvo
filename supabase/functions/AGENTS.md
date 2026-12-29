@@ -1,0 +1,1 @@
+- The operations inbox monitor reads n8n only through the tdv-inbox server function: it proves the Te Devuelvo token against the existing API before authorizing (never Supabase Auth or unverified claims), keeps credentials in server secrets, and holds emails in memory only; n8n owns classification and priority, so the browser never recomputes them.

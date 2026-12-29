@@ -54,6 +54,11 @@ All colors MUST be HSL.
     --priority-high: 152 69% 25%;
     --priority-medium: 32 92% 33%;
     --priority-low: 215 16% 40%;
+    --inbox-recent: 152 62% 36%;
+    --inbox-pending: 45 93% 47%;
+    --inbox-attention: 25 95% 53%;
+    --inbox-critical: 0 72% 45%;
+    --inbox-on-color: 222 47% 11%;
 
     --sidebar-background: 220 16% 98%;
     --sidebar-foreground: 220 15% 20%;
@@ -83,6 +88,11 @@ All colors MUST be HSL.
     --priority-high: 152 65% 66%;
     --priority-medium: 38 92% 62%;
     --priority-low: 215 16% 70%;
+    --inbox-recent: 152 55% 48%;
+    --inbox-pending: 45 93% 47%;
+    --inbox-attention: 25 95% 53%;
+    --inbox-critical: 0 72% 51%;
+    --inbox-on-color: 222 47% 11%;
     --background: 222.2 84% 5%;
     --foreground: 210 40% 98%;
 

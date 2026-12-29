@@ -1,1 +1,4 @@
 project_id = "gvjamjseqloddoldrqlr"
+
+[functions.tdv-inbox]
+verify_jwt = false
