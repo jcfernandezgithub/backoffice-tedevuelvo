@@ -30,6 +30,7 @@ export interface TdvInboxResponse {
 
 export const TDV_INBOX_QUERY_KEY = 'tdv-inbox'
 export const TDV_INBOX_INTERVAL_MS = 10 * 60_000
+export const TDV_INBOX_GMAIL_ACCOUNT = 'administracion@tedevuelvo.cl'
 
 /** Presentación solamente: el servidor vuelve a validar el permiso. */
 export function canSeeInbox(user: Usuario | null) {
@@ -142,11 +143,18 @@ export function filterInbox(emails: TdvInboxEmail[], f: InboxFilters, sort: Inbo
   })
 }
 
-/** Solo enlaces HTTPS del dominio exacto de Gmail. */
+/** Solo enlaces HTTPS de Gmail, dirigidos a la cuenta corporativa con solicitud de ingreso si falta sesión. */
 export function safeGmailUrl(value: string) {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && url.host === 'mail.google.com' && !url.username && !url.password ? url.href : null
+    if (url.protocol !== 'https:' || url.host !== 'mail.google.com' || url.username || url.password) return null
+    url.pathname = url.pathname.replace(/^\/mail\/u\/\d+(\/|$)/, '/mail/')
+    url.searchParams.set('authuser', TDV_INBOX_GMAIL_ACCOUNT)
+    const chooser = new URL('https://accounts.google.com/AccountChooser')
+    chooser.searchParams.set('service', 'mail')
+    chooser.searchParams.set('Email', TDV_INBOX_GMAIL_ACCOUNT)
+    chooser.searchParams.set('continue', url.href)
+    return chooser.href
   } catch { return null }
 }
 

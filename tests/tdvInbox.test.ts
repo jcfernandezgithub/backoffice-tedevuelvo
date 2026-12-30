@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test'
-import { emptyInboxFilters, filterInbox, formatInboxDate, formatWorkMinutes, inboxAlert, inboxLabel, isInboxOperatingTime, registerNewIds, safeGmailUrl, type TdvInboxEmail } from '../src/lib/tdvInbox'
+import { emptyInboxFilters, filterInbox, formatInboxDate, formatWorkMinutes, inboxAlert, inboxLabel, isInboxOperatingTime, registerNewIds, safeGmailUrl, TDV_INBOX_GMAIL_ACCOUNT, type TdvInboxEmail } from '../src/lib/tdvInbox'
 import { createInboxHandler } from '../supabase/functions/tdv-inbox/handler'
 
 const email = (id: string, over: Partial<TdvInboxEmail> = {}): TdvInboxEmail => ({
@@ -120,8 +120,17 @@ describe('Reglas de la bandeja', () => {
     expect(ids({ search: 'poliza', institution: 'Banco de Chile', from: '2026-12-29' })).toEqual(['nuevo'])
     expect(ids({ institution: 'SIN_IDENTIFICAR' })).toEqual(['viejo'])
   })
-  test('solo abre enlaces HTTPS de mail.google.com', () => {
-    expect(safeGmailUrl('https://mail.google.com/mail/u/0/#all/1')).toBe('https://mail.google.com/mail/u/0/#all/1')
+  test('solo abre enlaces HTTPS de mail.google.com y fuerza la cuenta de administración', () => {
+    const resolved = safeGmailUrl('https://mail.google.com/mail/u/0/#all/1')
+    expect(resolved).not.toBeNull()
+    const chooser = new URL(resolved!)
+    expect(chooser.origin + chooser.pathname).toBe('https://accounts.google.com/AccountChooser')
+    expect(chooser.searchParams.get('service')).toBe('mail')
+    expect(chooser.searchParams.get('Email')).toBe(TDV_INBOX_GMAIL_ACCOUNT)
+    const target = new URL(chooser.searchParams.get('continue')!)
+    expect(target.origin + target.pathname).toBe('https://mail.google.com/mail/')
+    expect(target.searchParams.get('authuser')).toBe(TDV_INBOX_GMAIL_ACCOUNT)
+    expect(target.hash).toBe('#all/1')
     for (const url of ['http://mail.google.com/', 'https://mail.google.com.evil.cl/', 'https://x@mail.google.com/', 'javascript:alert(1)', '']) expect(safeGmailUrl(url)).toBeNull()
   })
   test('textos y formatos chilenos', () => {
