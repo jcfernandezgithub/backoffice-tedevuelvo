@@ -1,3 +1,9 @@
+# Operación · Monitor de correos
+- [x] Botón, panel, filtros, detalle, avisos y actualización en horario operacional; función segura del servidor conectada al servicio real de n8n, sin tablas ni almacenamiento.
+- [x] 27 pruebas de permisos, errores y reglas; recorrido en computador y teléfono con correos simulados; conexión real verificada con la clave guardada.
+- [ ] Confirmar en Preview con una sesión real de Administración y otra de Operaciones: requiere que ingrese el usuario.
+- [ ] Publicar, solo después de que el usuario valide Preview.
+
 # Versión 4.6.4 · vigencia de certificados BCI y Coopeuch
 
 - [x] Excepción de vigencia implementada, documentada en README y login en 4.6.4.

@@ -1,8 +1,23 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.4
+## Versión 4.6.5
 
 ## Changelog
+
+### Versión 4.6.5 - 2026-12-29
+
+#### Operación: Monitor de correos sin leer
+- Nuevo botón **Correos sin leer** en el encabezado de **Operación**, con el logotipo de Gmail a color, el total en un círculo destacado y el nivel más urgente bajo el nombre (por ejemplo, «30 críticos»). Cuando hay correos críticos, el borde y el número se muestran en rojo.
+- El botón informa su estado sin abrir el panel: cargando, **Bandeja al día**, **Sin conexión** con el servicio o **Fuera de horario**.
+- Al pulsarlo se abre un panel con los indicadores por tramo de espera (**Recientes** menos de 15 minutos, **Pendientes** de 15 a 29, **Atención** de 30 a 59 y **Críticos** de 60 o más), filtros, el listado con los más antiguos primero y el detalle de cada correo.
+- Es solo consulta: no guarda correos, no responde, no los marca como leídos ni los asocia a solicitudes. Gmail es la fuente del estado de lectura y n8n aporta la clasificación y la priorización; las clasificaciones son orientativas y nunca confirman una aprobación o un rechazo.
+- Se actualiza automáticamente cada 10 minutos, de lunes a viernes entre 09:00 y 19:00 hora de Chile y solo con la pestaña visible; permite actualizar manualmente a cualquier hora y avisa cuando llegan correos nuevos.
+- La conexión es segura: el navegador consulta una función en Lovable Cloud, que primero valida la sesión y exige acceso a **Operación** antes de consultar n8n. La clave del webhook nunca llega al navegador y el destino está limitado al webhook productivo. El botón solo se muestra a usuarios con acceso a Operación, no a la cuenta compartida de Call Center ni a usuarios de alianza.
+- Se amplió la espera del servicio hasta 120 segundos para respuestas de n8n que tardan más de 30 segundos. Una falla del servicio se informa como tal y nunca se presenta como una bandeja vacía.
+- Se comprobaron **28 pruebas automáticas** del monitor y una consulta real al servicio de n8n, que respondió con la bandeja completa (58 correos sin leer, 21 críticos). Queda pendiente revisarlo con una sesión real de Operaciones y publicar los cambios en el sitio en vivo.
+
+#### Versión visible
+- Se actualizó la versión del login a **4.6.5**.
 
 ### Versión 4.6.4 - 2026-12-22
 
