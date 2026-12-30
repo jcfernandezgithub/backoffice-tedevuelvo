@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test'
-import { emptyInboxFilters, filterInbox, formatInboxDate, formatWorkMinutes, inboxAlert, inboxLabel, isInboxOperatingTime, registerNewIds, safeGmailUrl, TDV_INBOX_GMAIL_ACCOUNT, type TdvInboxEmail } from '../src/lib/tdvInbox'
+import { emptyInboxFilters, filterInbox, formatInboxDate, formatWorkMinutes, GMAIL_LINKS_DISABLED_NOTE, GMAIL_LINKS_ENABLED, inboxAlert, inboxLabel, isInboxOperatingTime, registerNewIds, safeGmailUrl, TDV_INBOX_GMAIL_ACCOUNT, type TdvInboxEmail } from '../src/lib/tdvInbox'
 import { createInboxHandler } from '../supabase/functions/tdv-inbox/handler'
 
 const email = (id: string, over: Partial<TdvInboxEmail> = {}): TdvInboxEmail => ({
@@ -132,6 +132,11 @@ describe('Reglas de la bandeja', () => {
     expect(target.searchParams.get('authuser')).toBe(TDV_INBOX_GMAIL_ACCOUNT)
     expect(target.hash).toBe('#all/1')
     for (const url of ['http://mail.google.com/', 'https://mail.google.com.evil.cl/', 'https://x@mail.google.com/', 'javascript:alert(1)', '']) expect(safeGmailUrl(url)).toBeNull()
+  })
+  test('los enlaces a Gmail aparecen bloqueados por ahora', () => {
+    expect(GMAIL_LINKS_ENABLED).toBe(false)
+    expect(GMAIL_LINKS_DISABLED_NOTE).toContain('deshabilitado')
+    expect(GMAIL_LINKS_DISABLED_NOTE).toContain(TDV_INBOX_GMAIL_ACCOUNT)
   })
   test('textos y formatos chilenos', () => {
     expect(inboxLabel('NUEVO_TIPO_X')).toBe('Nuevo tipo x')
