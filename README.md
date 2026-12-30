@@ -1,8 +1,21 @@
 # Welcome to your Lovable project
 
-## Versión 4.6.5
+## Versión 4.6.6
 
 ## Changelog
+
+### Versión 4.6.6 - 2026-12-30
+
+#### Operación: los enlaces del Monitor de correos abren la cuenta corporativa
+- Los botones **«Abrir en Gmail»** y **«Abrir correo original»** ahora dirigen el acceso a **`administracion@tedevuelvo.cl`**, en lugar de abrir la primera cuenta de Google disponible en el navegador.
+- Si esa cuenta ya está iniciada, el correo se abre directamente en ella, aunque el navegador tenga otras cuentas personales abiertas.
+- Si no está iniciada, Google solicita iniciar sesión con **`administracion@tedevuelvo.cl`** en lugar de abrir una cuenta personal.
+- Se conserva la restricción de abrir únicamente enlaces seguros de Gmail; un enlace inválido o de otro sitio no se ofrece.
+- Cuando la persona debe iniciar sesión desde cero, Google puede dejarla en la bandeja principal de la cuenta corporativa y sería necesario volver a pulsar el enlace para abrir el correo puntual; con la sesión ya abierta entra directo.
+- Se comprobaron **28 pruebas automáticas** del monitor y la respuesta real de Google sin sesión, que redirige a iniciar sesión con `administracion@tedevuelvo.cl`. Queda pendiente probarlo en el navegador del usuario con varias cuentas ya iniciadas y publicar los cambios en el sitio en vivo.
+
+#### Versión visible
+- Se actualizó la versión del login a **4.6.6**.
 
 ### Versión 4.6.5 - 2026-12-29
 
