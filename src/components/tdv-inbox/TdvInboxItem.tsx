@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ChevronDown, ExternalLink, Eye } from 'lucide-react'
+import { ChevronDown, ExternalLink, Eye, Lock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
-import { formatInboxDate, formatWorkMinutes, inboxLabel, institutionKey, institutionLabel, normalizePriority, priorityMeta, prioritySingular, safeGmailUrl, type TdvInboxEmail } from '@/lib/tdvInbox'
+import { formatInboxDate, formatWorkMinutes, GMAIL_LINKS_ENABLED, inboxLabel, institutionKey, institutionLabel, normalizePriority, priorityMeta, prioritySingular, safeGmailUrl, type TdvInboxEmail } from '@/lib/tdvInbox'
 import { TdvInboxDetail } from './TdvInboxDetail'
 
 export function TdvInboxItem({ email }: { email: TdvInboxEmail }) {
@@ -38,7 +38,11 @@ export function TdvInboxItem({ email }: { email: TdvInboxEmail }) {
         <CollapsibleContent className="pl-5 pr-4"><TdvInboxDetail email={email} url={url} /></CollapsibleContent>
         <div className="flex min-h-10 items-center justify-between gap-2 pb-2 pl-5 pr-2">
           {email.revisarContenido ? <span className="flex items-center gap-1.5 text-xs font-medium"><Eye className="h-3.5 w-3.5 text-primary" />Revisión recomendada</span> : <span />}
-          {url && !open && <Button asChild variant="ghost" size="sm" className="gap-1.5 text-primary hover:text-accent-foreground"><a href={url} target="_blank" rel="noopener noreferrer">Abrir en Gmail<ExternalLink className="h-3.5 w-3.5" /></a></Button>}
+          {url && !open && (GMAIL_LINKS_ENABLED ? (
+            <Button asChild variant="ghost" size="sm" className="gap-1.5 text-primary hover:text-accent-foreground"><a href={url} target="_blank" rel="noopener noreferrer">Abrir en Gmail<ExternalLink className="h-3.5 w-3.5" /></a></Button>
+          ) : (
+            <Button variant="ghost" size="sm" disabled className="gap-1.5 text-primary"><Lock className="h-3.5 w-3.5" />Abrir en Gmail</Button>
+          ))}
         </div>
       </li>
     </Collapsible>
